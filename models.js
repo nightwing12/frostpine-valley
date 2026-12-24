@@ -1,0 +1,149 @@
+import * as T from 'three'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+// Batch fixed details by material, retaining independent transforms for joints.
+export function batch(parent){
+ const groups=new Map()
+ for(const part of [...parent.children]){
+  if(part.userData.flex||!part.isMesh||part.isInstancedMesh||part.material.transparent)continue
+  const key=part.material
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(part)
+ }
+ for(const [material,list] of groups){
+  if(list.length<2)continue
+  const all=list.map(p=>{
+   p.updateMatrix()
+   const g=p.geometry.clone().applyMatrix4(p.matrix)
+   if(!material.map)g.deleteAttribute('uv')
+   return g.index?g.toNonIndexed():g
+  })
+  const joined=new T.Mesh(mergeGeometries(all),material)
+  joined.castShadow=list[0].castShadow
+  joined.receiveShadow=true
+  parent.remove(...list)
+  parent.add(joined)
+ }
+}
+export function details(scene,tube,box,mesh,wood,trim,white,glow,mat){
+ const pine=mat(0x14463b),brass=mat(0xd89846),iron=mat(0x28282b)
+ const cabin=new T.Group()
+ scene.add(cabin)
+ const board=(x,y,z,w,h,d,m)=>box(x,y,z,w,h,d,m,cabin)
+ for(const s of [-1,1]){
+  const center=-10+s*2.4
+  for(const sign of [-1,1]){
+   const x=center+sign*1.09
+   board(x,1.69,-12.41,.46,1.56,.16,pine)
+   for(let i=0;i<9;i++)board(x,1.07+.155*i,-12.315,.39,.075,.075,pine).rotation.x=.46
+  }
+  board(center,.875,-12.31,1.92,.13,.42,trim)
+  board(center,.966,-12.22,1.89,.08,.23,white)
+  board(-10+s*3.94,1.53,-12.49,.2,3.84,.23,trim)
+  board(-10+s*.82,1.2,-12.31,.15,2.54,.25,wood)
+  board(-10+s*1.12,1.35,-12.23,.16,.36,.18,glow)
+  for(let y of [1.14,1.56])board(-10+s*1.12,y,-12.23,.24,.07,.24,iron)
+  for(let i=0;i<7;i++)board(-10+s*4.025,1.78,-17+i*.67,.13,3.55,.13,trim)
+ }
+ board(-10,2.45,-12.22,1.94,.18,.41,wood)
+ board(-10,2.58,-12.21,1.99,.1,.45,white)
+ for(let i=0;i<7;i++)board(-10.57+i*.19,1.2,-12.28,.178,2.24,.09,wood)
+ board(-10,1.78,-12.21,.73,.62,.085,trim)
+ for(let s of [-1,1])board(-10+s*.16,1.78,-12.16,.265,.52,.04,glow)
+ board(-9.49,1.05,-12.18,.09,.29,.08,brass)
+ board(-10,.07,-12.04,2,.24,.83,wood)
+ board(-10,3.4,-12.43,8.4,.17,.27,trim)
+ board(-10,4.29,-12.42,1.27,1.16,.22,trim)
+ for(let s of [-1,1])for(let h of [-1,1])board(-10+s*.265,4.29+h*.235,-12.29,.45,.38,.06,glow)
+ for(let i=0;i<39;i++){
+  const x=-4.44+i*.233
+  mesh(new T.ConeGeometry(.015+.023*Math.abs(Math.cos(i)),.08+.31*Math.abs(Math.sin(12.3*i)),7),white,-10+x,5.43-Math.abs(x)*.52,-11.697,cabin).rotation.z=Math.PI
+ }
+ board(-12,6.5,-15,.93,.17,1.05,iron)
+ board(-12,6.64,-15,.95,.13,1.08,white)
+ batch(cabin)
+ // Raised edging, reinforced base and sewn handles.
+ for(const [radius,y,width,m] of [[.739,.034,.011,white],[.738,-.04,.016,iron],[.457,.15,.009,white]]){
+  mesh(new T.TorusGeometry(radius,width,8,80).rotateX(Math.PI/2),m,0,y,0,tube)
+ }
+ mesh(new T.CylinderGeometry(.57,.5,.078,56),iron,0,-.127,0,tube)
+ for(let s of [-1,1]){
+  const path=new T.CatmullRomCurve3([-.13,-.1,.1,.13].map((z,i)=>new T.Vector3(s*.54,i===0||i===3?.16:.24,z)))
+  mesh(new T.TubeGeometry(path,16,.024,8),iron,0,0,0,tube)
+ }
+ batch(tube)
+}
+// Boughs and trunks between the camera and the explorer dissolve so they never block the view.
+export const sightline={value:new T.Vector3(0,0,-1)}
+function seeThrough(m){
+ m.onBeforeCompile=s=>{s.uniforms.uSight=sightline;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uSight;').replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+  {vec3 f=-vViewPosition;float t=dot(f,uSight)/dot(uSight,uSight);if(t>-.1&&t<.93){float d=length(f-uSight*max(t,0.)),grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(smoothstep(1.25,.55,d)>grain)discard;}}`)}
+ return m
+}
+export function forest(scene,trees,height,rand){
+ // Model staggered sprays of needles with individual snow caps for nearby trees.
+ const sites=trees.filter(([x,z])=>Math.abs(x)<28&&Math.abs(z)<30)
+ const template=new T.Group()
+ const bark=seeThrough(new T.MeshStandardMaterial({color:0x392d27}))
+ const leaf=seeThrough(new T.MeshStandardMaterial({color:0x173831,flatShading:true}))
+ const snow=seeThrough(new T.MeshStandardMaterial({color:0xd2e4f5}))
+ template.add(new T.Mesh(new T.CylinderGeometry(.035,.193,9,9).translate(0,4.5,0),bark))
+ const spray=bough(false),blanket=bough(true)
+ const whorls=LITE?46:72,wider=LITE?1.3:1          // fewer, broader boughs on phones
+ for(let j=0;j<whorls;j++){
+  let a=j*2.4,h=1.1+j*7.776/whorls,len=(9.6-h)*(.16+rand()*.12)
+  for(let k=-1;k<=1;k++){
+   const direction=a+k*.32
+   for(const cap of [false,true]){
+    if(cap&&(rand()<.15||LITE&&k))continue
+    const p=new T.Mesh(cap?blanket:spray,cap?snow:leaf)
+    const size=len*(k===0?1:.76)
+    p.scale.set((.16*size+.025)*wider,cap?.056*size+.034:.11*size+.03,.54*size)
+    p.position.set(Math.sin(direction)*size*.46,h+(cap?.11*size:0),Math.cos(direction)*size*.46)
+    p.rotation.set(.32+rand()*.09,direction,0,'YXZ')
+    template.add(p)
+   }
+  }
+ }
+ batch(template)
+ for(const part of template.children){
+  const group=new T.InstancedMesh(part.geometry,part.material,sites.length)
+  sites.forEach(([x,z,h],i)=>{
+   const o=new T.Object3D()
+   o.position.set(x,height(x,z)-.35,z)
+   o.rotation.y=i*1.3
+   o.scale.setScalar(h/9)
+   o.updateMatrix()
+   group.setMatrixAt(i,o.matrix)
+  })
+  group.castShadow=group.receiveShadow=true
+  scene.add(group)
+ }
+}
+
+
+
+
+// Swept, drooping branches with an irregular outline and upturned tips.
+function bough(cap){
+ const vertices=[],faces=[]
+ const radii=[.07,.78,.96,.69,.56,.29,.015]
+ for(let j=0;j<radii.length;j++){
+  const u=j/(radii.length-1)
+  for(let i=0;i<6;i++){
+   const a=i*Math.PI/3
+   const w=radii[j]*(cap?.89:1)
+   vertices.push(Math.cos(a)*w+.055*Math.sin(j*2),Math.sin(a)*w+(u*u*u-.46*u)*(cap?2.4:1.2),2*u-1)
+   if(j){
+    const p=j*6+i,q=j*6+(i+1)%6
+    faces.push(p-6,q-6,p,p,q-6,q)
+   }
+  }
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ geo.setIndex(faces)
+ geo.computeVertexNormals()
+ return geo
+}
+

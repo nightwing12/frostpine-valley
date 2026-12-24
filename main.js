@@ -1,0 +1,416 @@
+import {sightline,details,forest} from './models.js'
+import * as T from 'three'
+import {snowfield,silhouette} from './snowfield.js'
+import {createRuns,powderSpray,RUNS,NEEDED} from './runs.js'
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.06,760),r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+document.body.append(r.domElement)
+const ceiling=()=>Math.min(2,Math.sqrt((LITE?1500000:4600000)/(innerWidth*innerHeight)),Math.max(1.3,devicePixelRatio))
+// Upright phones get a taller field of view, so the valley does not feel like a slot.
+const wide=()=>70+16*clamp((1-innerWidth/innerHeight)/.5,0,1),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));let view=70
+let scale=Math.min(1.2,ceiling())
+onresize=()=>{r.setPixelRatio(Math.min(scale,ceiling()));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;view=wide();cam.fov=view;cam.updateProjectionMatrix()}
+onresize()
+r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
+scene.fog=new T.FogExp2(0xc3d6e7,.009)
+let seed=138
+const rand=()=> (seed=seed*16807%2147483647)/2147483647,{sin,cos,PI,abs,hypot,exp}=Math
+function mesh(g,m,x=0,y=0,z=0,parent=scene){let a=new T.Mesh(g,m);a.position.set(x,y,z);parent.add(a);a.castShadow=a.receiveShadow=true;return a}
+const mat=color=>new T.MeshStandardMaterial({color}),box=(x,y,z,w,h,d,m,p)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,p)
+const sun=new T.DirectionalLight(0xffe4be,2.5)
+sun.position.set(-43,38,-46);sun.castShadow=true;sun.shadow.mapSize.setScalar(LITE?1024:2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,far:155});sun.shadow.normalBias=.035
+scene.add(sun,new T.HemisphereLight(0xd2e5ff,0x9daabe,.95))
+let sky=mesh(new T.SphereGeometry(700,48,32),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 v;void main(){vec3 d=normalize(v);float a=max(dot(d,normalize(vec3(-.65,.32,-1.))),0.);vec3 c=mix(vec3(.85,.9,1.),vec3(.075,.24,.47),smoothstep(-.08,.68,d.y));gl_FragColor=vec4(c+vec3(1.,.73,.39)*(.6*pow(a,12.)+1.5*pow(a,450.)+4.*pow(a,4000.)),1.);
+#include <colorspace_fragment>
+}`}))
+sky.castShadow=false
+{// Image based light from our own sky above bright snow, for believable cloth, hair and skin.
+ const room=new T.Scene(),dome=new T.Mesh(sky.geometry,sky.material),snowy=new T.Mesh(new T.CircleGeometry(300,48).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xaebfd4}));snowy.position.y=-2;room.add(dome,snowy)
+ const pm=new T.PMREMGenerator(r);scene.environment=pm.fromScene(room,.02,.1,400).texture;scene.environmentIntensity=.62;pm.dispose()
+}
+function texture(n,draw){let c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
+const loader=new T.TextureLoader()
+function scan(name,repeat,color=false){
+ const tex=loader.load(MATERIALS[name])
+ if(color)tex.colorSpace=T.SRGBColorSpace
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ tex.repeat.set(repeat,repeat)
+ tex.anisotropy=Math.min(8,r.capabilities.getMaxAnisotropy())
+ return tex
+}
+function surface(name,count,strength){
+ return new T.MeshStandardMaterial({map:scan(name+'-Diffuse',count,true),normalMap:scan(name+'-nor_gl',count),roughnessMap:scan(name+'-Rough',count),normalScale:new T.Vector2(strength,strength)})
+}
+let snow=surface('snow_02',24,.82),white=mat(0xe0ebfa)
+snow.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+ diffuseColor.rgb=mix(vec3(.51,.59,.68),diffuseColor.rgb, .52);`)
+}
+const pond=(x,z)=>hypot((x+9)/9,z/10),deep=(x,z)=>hypot((x-6)/6,(z-5)/9),hill=z=>12*T.MathUtils.smoothstep(-z,1,35)
+function valleyHeight(x,z){return hill(z)*exp(-Math.pow((x-14)/13,4))+.48*clamp((1-deep(x,z))*5,0,1)+(.085*sin(x*1.4+sin(z))+.06*cos(z*2+x)+.12*sin(x*.6+z*.5))*clamp((pond(x,z)-1)*5,0,1)*clamp(abs(x-14)/5,0,1)-.15*clamp((1.04-pond(x,z))*14,0,1)}
+const height=(x,z)=>runs?runs.height(x,z):valleyHeight(x,z)
+let runs=null
+function ground(size,n,fn,m){let g=new T.PlaneGeometry(size,size,n,n).rotateX(-PI/2),v=g.attributes.position;for(let i=0;i<v.count;i++)v.setY(i,fn(v.getX(i),v.getZ(i)));g.computeVertexNormals();return mesh(g,m)}
+const valley=ground(110,300,height,snow);valley.castShadow=false
+function noise(x,z){let i=Math.floor(x),j=Math.floor(z),f=(a,b)=>{let v=sin(a*43.1+b*77.5)*43567;return v-Math.floor(v)},l=T.MathUtils.lerp;return l(l(f(i,j),f(i+1,j),x-i),l(f(i,j+1),f(i+1,j+1),x-i),z-j)}
+let peaks=ground(360,340,(x,z)=>{let h=0;for(let s=55;s>.6;s*=.52)h+=s*abs(noise(x/s,z/s)-.5)*1.85;return -3+clamp((hypot(x,z)-42)/46,0,1)*(h+8)},new T.MeshStandardMaterial({vertexColors:true,flatShading:true}))
+let normals=peaks.geometry.attributes.normal,colors=[]
+for(let i=0;i<normals.count;i++)colors.push(...new T.Color(normals.getY(i)>.68+rand()*.15?0xe8f1ff:0x364357).toArray())
+peaks.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));peaks.castShadow=false
+const iceMap=scan('Ice003_2K-JPG_Color',3,true)
+const iceMaterial=new T.MeshStandardMaterial({map:iceMap,color:0x91c7e6,normalMap:scan('Ice003_2K-JPG_NormalGL',3),normalScale:new T.Vector2(.32,.32),roughnessMap:scan('Ice003_2K-JPG_Roughness',3),roughness:.48})
+let lake=mesh(new T.CircleGeometry(1,100).rotateX(-PI/2),iceMaterial,-9,-.055,0);lake.scale.set(9,1,10);lake.castShadow=false
+function fir(){return texture(1024,c=>{
+function line(x,y,X,Y,w,color){c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()}
+c.lineCap='round';line(512,40,512,1024,13,'#362d29')
+for(let i=0;i<340;i++){
+let y=950-i*2.7,s=(rand()<.5?1:-1),len=(.15+rand()*.85)*(38+y*.19),dy=len*(.16+rand()*.45)
+let light=rand(),shade=light>.68?'#f4f8ff':light>.33?'#c5d5e3':'#93aabe'
+line(512,y,512+s*len,y+dy,5,'#203737')
+for(let j=0;j<len;j+=2){
+let x=512+s*j,Y=y+dy*sin(j/len*1.6),l=(len-j)*.24+9
+for(let k=0;k<6;k++)line(x,Y,x+s*rand()*l,Y+l*(rand()*1.35-.48),2,rand()<.6?'#162e30':'#345054')
+if(rand()<.8)line(x,Y-4,x+s*l*.47,Y-rand()*l*.42-4,3+rand()*l*.28,shade)
+}
+}
+})}
+let trees=[],firArt=[]
+for(let i=0;i<4;i++){
+let map=fir(),m=new T.MeshBasicMaterial({map,alphaTest:.42,side:T.DoubleSide});firArt.push([map,m])
+let batch=new T.InstancedMesh(new T.PlaneGeometry(),m,400),obj=new T.Object3D()
+batch.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.45,side:T.DoubleSide});batch.castShadow=true;scene.add(batch)
+map.repeat.x=.56;map.offset.x=.22;let count=0
+for(let j=0;j<185;j++){
+let x=rand()*132-66,z=rand()*132-66,h=5+rand()*12
+if(x>-21&&x<22&&z>-44&&z<23 && !(z< -18&&x<2))continue
+trees.push([x,z,h])
+if(abs(x)<28&&abs(z)<30)continue
+for(let a of [0,PI/2]){obj.position.set(x,height(x,z)+h*.48-.2,z);obj.rotation.y=a+rand()*.35;obj.scale.set(h*.56,h,1);obj.updateMatrix();batch.setMatrixAt(count++,obj.matrix)}
+}
+batch.count=count
+}
+let wood=surface('weathered_brown_planks',1,.9),trim=mat(0x321f19),glow=new T.MeshBasicMaterial({color:0xffcf72})
+wood.color.set(0xcb9774);for(const tex of [wood.map,wood.normalMap,wood.roughnessMap])tex.repeat.set(3,.09)
+for(let i=0;i<17;i++)box(-10,i*.23-.4,-15,8,.215,5,wood)
+for(let s of [-1,1]){
+for(let i=0;i<11;i++)if(s===1)box(-10,3.5+i*.19,-15,8-i*.72,.2,5,wood)
+
+box(-10+s*2.4,1.68,-12.43,1.65,1.55,.18,trim)
+for(let a of [-1,1])for(let b of [-1,1])box(-10+s*2.4+a*.36,1.68+b*.33,-12.32,.63,.58,.04,glow)
+}
+// One continuous ridge, with only the timber and snow exterior faces exposed.
+function roof(width,depth,ridge,thickness,material){
+ const profile=new T.Shape()
+ const eave=ridge-width*Math.tan(.48)
+ profile.moveTo(-width,eave)
+ profile.lineTo(0,ridge)
+ profile.lineTo(width,eave)
+ profile.lineTo(width,eave+thickness)
+ profile.lineTo(0,ridge+thickness)
+ profile.lineTo(-width,eave+thickness)
+ profile.closePath()
+ const geom=new T.ExtrudeGeometry(profile,{depth,bevelEnabled:true,bevelSegments:3,bevelSize:.018,bevelThickness:.018})
+ mesh(geom,material,-10,0,-15-depth/2)
+}
+roof(4.56,6.54,5.48,.25,trim)
+roof(4.65,6.72,5.73,.28,white)
+box(-10,1,-12.4,1.45,2.6,.22,trim);box(-12,5,-15,.72,2.9,.85,wood)
+for(let z=-36;z<=6;z+=3)for(let x of [10.7,17.3]){
+let y=height(x,z);box(x,y+.5,z,.11,1.2,.11,wood);box(x,y+1,z,.14,.23,.14,mat(0xd74920));box(x,y+1.13,z,.16,.06,.16,white)
+}
+let tube=new T.Group();scene.add(tube)
+mesh(new T.TorusGeometry(.56,.185,24,64).rotateX(PI/2),new T.MeshStandardMaterial({color:0xcf2c19,roughness:.31}),0,0,0,tube)
+details(scene,tube,box,mesh,wood,trim,white,glow,mat)
+forest(scene,trees,height,rand)
+let flakes=new T.BufferGeometry(),arr=Float32Array.from({length:4200},()=>rand()*32-16);flakes.setAttribute('position',new T.BufferAttribute(arr,3))
+let flake=texture(32,c=>{let g=c.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,"white");g.addColorStop(1,"#ffffff00");c.fillStyle=g;c.fillRect(0,0,32,32)})
+let fall=new T.Points(flakes,new T.PointsMaterial({map:flake,depthWrite:false,size:.05,transparent:true,opacity:.78}));scene.add(fall)
+import {child} from './child.js'
+import {GAIT} from './explorer.js'
+import {rabbit} from './bunny.js'
+import {snowPlay} from './play.js'
+const field=snowfield(r,scene,snow)
+field.land('valley',valley,110,110,300,300,-55,-55);field.use('valley')
+const PACK=.034           // how far a boot sinks into settled snow
+function stamp(x,z,angle){
+ if(pond(x,z)<1.02)return
+ if(deep(x,z)<.97){const s=sin(angle),c=cos(angle);field.press(x+s*.1,z+c*.1,x-s*.08,z-c*.08,.085,.075,.30,{edge:.05,rim:.05,pile:.32,cap:.085,dirX:-s,dirZ:-c});return}
+ field.boot(x,z,angle,PACK+.008)
+}
+function sample(x,z){
+ return pond(x,z)<1?-.055:height(x,z)-PACK*clamp((pond(x,z)-1)*12,0,1)-.23*T.MathUtils.smoothstep(1-deep(x,z),0,.22)
+}
+sample.cover=(x,z)=>pond(x,z)<1?-.055:height(x,z)
+const pose=child(scene)
+let snap=true,play=null
+let x,z,vx,vz,yaw,pitch,ride,bob=0,keys={},drag={},label=document.querySelector('h1'),hint=document.querySelector('#hint'),btn=document.querySelector('body>button'),foot=document.querySelector('footer'),normal=foot.innerHTML
+let stuck=false,climb=0,sink=0,escaped=false,pressing=false,buriedFor=0
+hint.style.pointerEvents='auto'
+hint.style.touchAction='none'
+hint.onclick=()=>{if(!stuck)primary()}
+hint.onpointerdown=e=>{hint.setPointerCapture(e.pointerId);pressing=true}
+hint.onpointercancel=hint.onlostpointercapture=hint.onpointerup=()=>pressing=false
+function powder(dt,pad){
+ const distance=hypot(x-5,z-7)
+ if(distance>2.35)escaped=false
+ if(distance<1.85&&!escaped&&!stuck&&!ride){
+  stuck=true;climb=0;buriedFor=0;vx=vz=0
+ }
+ if(stuck){
+  buriedFor+=dt
+  if(buriedFor>.55&&(keys.Space||pad.climb||pressing))climb=Math.min(1,climb+dt/1.65)
+  if(climb>=1){stuck=false;escaped=true}
+ }
+ sink=T.MathUtils.damp(sink,stuck?1-climb:0,8,dt)
+}
+function reset(top=false){const run=runs?.enter(top?choice:0)||RUNS[0];play?.reset(top?choice:0);if(runs)trees=runs.trees()||valleyTrees;stuck=escaped=pressing=false;buriedFor=climb=sink=0;snap=true;x=top?run.start[0]:0;z=top?run.start[1]:17;yaw=top?PI:0;pitch=top?-.34:-.18;vx=vz=0;ride=false;eye=height(x,z)+1.19;sway=0}
+const atTop=()=>hypot(x-runs.run.start[0],z-runs.run.start[1])<3
+function board(){if(!ride&&atTop()){choice=runs.current;reset(true);ride=true;vz=3;Object.assign(sled,{x,z,vx:0,vz:3,vy:0,y:height(x,z),last:height(x,z),air:false,time:0,hit:0,done:false});tilt.set(0,1,0)}}
+// Go to the top of a hill, if it has been opened.
+function visit(i){if(ride)return;if(!runs.unlocked(i)){const left=NEEDED-runs.rides()[i-1];toast(left>0&&runs.unlocked(i-1)?`${RUNS[i].name} opens after ${left} more ride${left===1?'':'s'} down ${RUNS[i-1].name}`:`Open ${RUNS[i-1].name} first`);return}choice=i;reset(true);show()}
+btn.onclick=()=>{if(ride)return;if(atTop())board();else visit(choice);btn.blur()}
+onkeydown=e=>{keys[e.code]=true;if(e.code==='KeyR')reset();const n=/^(Digit|Numpad)([123])$/.exec(e.code);if(n&&!e.repeat)visit(n[2]-1);if(!e.repeat){if(e.code==='KeyG')play.angel();if(e.code==='KeyQ')play.ballKey();if(e.code==='KeyC')play.rollKey()}if((e.code==='Space'||e.code==='KeyE')&&!e.repeat)primary()}
+// One button does whatever makes sense here: ride, build or decorate.
+function primary(){if(ride||stuck)return;if(!play.context())board()}
+onkeyup=e=>keys[e.code]=false
+onblur=()=>{keys={};drag={};thumb(null)}
+// index.html decides whether this is a touch device and which bundle to load.
+const touch=document.documentElement.classList.contains('touch'),stickUI=document.querySelector('#stick'),knob=stickUI.firstElementChild,REACH=52
+if(touch){oncontextmenu=e=>e.preventDefault();document.addEventListener('gesturestart',e=>e.preventDefault());const b=document.querySelector('#menu');b.onclick=()=>{const on=document.documentElement.classList.toggle('open');b.setAttribute('aria-expanded',on)}}
+function thumb(p){stickUI.hidden=!p;if(!p)return;stickUI.style.transform=`translate(${p.x}px,${p.y}px)`;const l=Math.max(1,Math.hypot(p.dx,p.dy));knob.style.transform=`translate(${p.dx/l*REACH}px,${-p.dy/l*REACH}px)`;stickUI.dataset.run=!!p.run}
+let canvas=r.domElement
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);const move=e.pointerType==='touch'&&(ride||e.clientX<innerWidth/2)&&!Object.values(drag).some(p=>p.move);drag[e.pointerId]={x:e.clientX,y:e.clientY,move,dx:0,dy:0};if(move)thumb(drag[e.pointerId]);if(touch)document.documentElement.classList.remove('open')}
+canvas.onpointermove=e=>{let p=drag[e.pointerId];if(!p)return
+if(p.move){const ux=(e.clientX-p.x)/REACH,uy=(p.y-e.clientY)/REACH,l=Math.hypot(ux,uy),k=l<.12?0:1/Math.max(1,l);p.dx=ux*k;p.dy=uy*k;p.run=l>1.45;thumb(p)}
+else if(!ride){yaw-=(e.clientX-p.x)*.005;pitch=clamp(pitch-(e.clientY-p.y)*.005,-1.05,.28);p.x=e.clientX;p.y=e.clientY}}
+canvas.onpointerup=canvas.onpointercancel=e=>{if(drag[e.pointerId]?.move)thumb(null);delete drag[e.pointerId]}
+canvas.addEventListener('webglcontextrestored',()=>location.reload())
+import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
+const reflection=new Reflector(new T.CircleGeometry(1,96),{textureWidth:LITE?256:512,textureHeight:LITE?256:512,multisample:0,color:0xaaccee})
+reflection.rotation.x=-PI/2
+reflection.scale.set(9,10,1)
+reflection.position.set(-9,-.053,0)
+reflection.material.transparent=true
+reflection.material.fragmentShader=reflection.material.fragmentShader.replace('color ), 1.0','color ), 0.35')
+scene.add(reflection)
+r.shadowMap.autoUpdate=false
+r.shadowMap.needsUpdate=true
+tube.children.forEach(part=>part.castShadow=false)
+let previous=[]
+function controller(dt){
+ const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')
+ const press=i=>!!pad?.buttons[i]?.pressed
+ const axis=i=>{const n=pad?.axes[i]||0;return Math.sign(n)*Math.max(0,(abs(n)-.16)/.84)}
+ if(press(3)&&!previous[3]&&!ride){if(atTop()){let i=runs.current;do i=(i+1)%RUNS.length;while(!runs.unlocked(i));visit(i)}else visit(choice)}
+ if(press(1)&&!previous[1])reset()
+ if(press(0)&&!previous[0])primary()
+ if(press(4)&&!previous[4])play.angel()
+ if(press(5)&&!previous[5])play.ballKey()
+ if(press(13)&&!previous[13])play.rollKey()
+ previous=pad?pad.buttons.map(b=>b.pressed):[]
+ if(!ride){yaw-=axis(2)*dt*2.6;pitch=clamp(pitch-axis(3)*dt*1.9,-1.05,.28)}
+ return {look:press(6),climb:press(0),active:!!pad,x:axis(0),y:-axis(1),run:press(7)||press(10)}
+}
+let elapsed=0,frames=0,stable=0
+function tune(dt){
+ elapsed+=dt;frames++
+ if(elapsed<2)return
+ const fps=frames/elapsed
+ stable=fps>57?stable+1:0
+ let next=scale
+ if(fps<49)next=Math.max(.65,scale*.87)
+ else if(stable>=3){next=Math.min(ceiling(),scale+.08);stable=0}
+ if(next!==scale){scale=next;onresize()}
+ frames=elapsed=0
+}
+// Hill menu: shows progress towards the next run.
+const menu=document.querySelector('#runs'),note=document.querySelector('#toast');let noteTimer=0
+RUNS.forEach((run,i)=>{const b=document.createElement('button');b.onclick=()=>{visit(i);b.blur();document.documentElement.classList.remove('open')};menu.append(b)})
+function show(){RUNS.forEach((run,i)=>{const b=menu.children[i],open=runs.unlocked(i),n=runs.rides()[i];b.innerHTML=`<i>${open?i+1:'🔒'}</i>${run.name}<em>${!open?`${Math.min(NEEDED,runs.rides()[i-1])}/${NEEDED}`:i<2&&n<NEEDED?`${n}/${NEEDED}`:n?`${n} ★`:'new'}</em>`;b.dataset.open=open;b.setAttribute('aria-label',run.name+(open?', open':', locked'));b.setAttribute('aria-pressed',String(open&&choice===i))})}
+function toast(text){note.textContent=text;note.className='on';clearTimeout(noteTimer);noteTimer=setTimeout(()=>note.className='',4200)}
+const contact=mesh(new T.PlaneGeometry(1.15,.86).rotateX(-PI/2),new T.MeshBasicMaterial({map:flake,color:0x15273a,transparent:true,opacity:.64,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
+contact.castShadow=false
+const aim=[0,0];let shift=null,shiftX=0,shiftZ=0;let peek=0,zoom=1,jolt=0,lean=0,spin=0,eye=0,sway=0,hipHeight=0,running=false,lastClimb=0
+reset()
+let last=performance.now()
+const up=new T.Vector3(0,1,0)
+let looking=false,inView=true
+function bodyInView(v){if(v===inView)return;inView=v;pose.root().traverse(o=>v?o.layers.enable(0):o.layers.disable(0))}
+// Everything placed so far belongs to the valley and is hidden while on another mountain.
+const valleyGroup=new T.Group();for(const o of [...scene.children])if(o!==sky&&o!==fall&&o!==tube&&o!==contact&&o!==field.patch&&!o.isLight&&o!==pose.root()&&!o.userData.explorer)valleyGroup.add(o)
+scene.add(valleyGroup,sun.target)
+function firs(group,sites,height){
+ firArt.forEach(([map,m],v)=>{const mine=sites.filter((_,i)=>i%4===v),b=new T.InstancedMesh(new T.PlaneGeometry(),m,mine.length*2),o=new T.Object3D();b.castShadow=true;b.frustumCulled=false
+ b.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.45,side:T.DoubleSide})
+ let n=0;mine.forEach(([x,z,h])=>{for(const a of [0,PI/2]){o.position.set(x,height(x,z)+h*.48-.3,z);o.rotation.y=a+x;o.scale.set(h*.56,h,1);o.updateMatrix();b.setMatrixAt(n++,o.matrix)}});group.add(b)})
+}
+runs=createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,noise,mesh,mat,texture})
+runs.enter(0)
+const valleyTrees=trees,spray=powderSpray(scene,flake,(a,b)=>sample.cover(a,b)-.05),sled={x:0,z:0,y:0,vx:0,vz:0,vy:0,last:0,air:false,time:0,hit:0},tilt=new T.Vector3(0,1,0)
+let choice=0
+const TUBE=.76              // child sized: about 1.1 m across
+// Open, gentle ground only: no pond, drifts, chalet, trees or hillside.
+const meadow=(u,v)=>pond(u,v)>1.12&&deep(u,v)>1.1&&!(abs(u+10)<5&&abs(v+15)<3.8)&&u>-24&&u<24&&v>-26&&v<24&&!(u>1.5&&v<-3)&&!valleyTrees.some(([X,Z])=>hypot(X-u,Z-v)<.75)&&!play?.blocked(u,v)
+const bunny=rabbit(scene,{ground:(u,v)=>valleyHeight(u,v),open:meadow,spray,shade:flake,sun:sun.position.clone(),mark(u,v,a){const s=sin(a),c=cos(a),dot=(f,q,ra,l)=>{const px=u+s*f+c*q,pz=v+c*f-s*q;field.press(px,pz,px+s*l,pz+c*l,ra,ra*.9,.022,{edge:.02,rim:.018,pile:.4,cap:.012})};dot(.10,.052,.021,.075);dot(.10,-.052,.021,.075);dot(-.10,.016,.017,.02);dot(-.17,-.014,.017,.02)}})
+play=snowPlay(scene,{field,spray,rigged:()=>pose.state.model==='rigged'?pose.rigged():null,height,pond,deep:(u,v)=>runs.current?9:deep(u,v),trees:()=>trees,cabin:[4.05,2.65,3.1],noise,toast,shadows:()=>r.shadowMap.needsUpdate=true,startle:(u,v)=>bunny.startle(u,v)})
+let doing={},held=0
+// Round buttons for mouse and touch.
+const tools=document.querySelector('#tools'),toolList=[[touch?'👼':'G','Snow angel',()=>play.angel()],[touch?'❄️':'Q','Snowball',()=>play.ballKey()],[touch?'⛄':'C','Roll snow',()=>play.rollKey()],[touch?'🔍':'F','Look closer',()=>looking=!looking]].map(([k,name,run])=>{const b=document.createElement('button');b.innerHTML=`<i>${k}</i><span>${name}</span>`;b.onclick=()=>{run();b.blur()};tools.append(b);return b})
+function labels(){const q=play.mode,set=(i,t)=>{const s=toolList[i].lastChild;if(s.textContent!==t)s.textContent=t};set(1,q==='hold'?'Throw':q==='roll'&&play.ball?.r<.13?'Pick up':'Snowball');set(2,q==='roll'?'Let go':'Roll snow');set(3,looking?'Look back':'Look closer');tools.hidden=ride||stuck}
+const shade=silhouette(r,scene,field.uniforms,sun.position),shadeAt=new T.Vector3()
+pose.state.ready.then(()=>{for(const o of [pose.root(),tube])o.traverse(m=>m.layers.enable(3))})
+// Legs and hips plough a continuous trench; a sunken body presses a hole around itself.
+function wade(dt,drift){
+ if(ride||pond(x,z)<1)return
+ const v=hypot(vx,vz)
+ if(drift&&v>.1&&!stuck){const d=T.MathUtils.smoothstep(1-deep(x,z),0,.22),ux=vx/v,uz=vz/v;for(const s of [-1,1])field.press(x-uz*.09*s-ux*.12,z+ux*.09*s-uz*.12,x-uz*.09*s,z+ux*.09*s,.10,.09,.15*d,{edge:.07,rim:.07,pile:.35,cap:.08,dirX:ux,dirZ:uz})}
+ if(sink>.05){spray.burst(x,height(x,z)+.02,z,0,sin(climb*60)>.8&&climb>.05?1.3:0,0,sin(climb*60)>.8&&climb>.05?4:0,1);field.press(x,z-.03,x,z+.03,.23+.05*sin(climb*40),.23,.10+.16*climb+.05*sink,{edge:.12,rim:.10,pile:.4,cap:.11})}
+}
+function frame(t){
+let raw=(t-last)/1000,dt=clamp(raw,0,.08);last=t;if(raw>0&&raw<.25)tune(raw)
+field.follow(x,z)
+const pad=controller(dt);let ice=pond(x,z)<1,drift=deep(x,z)<1,stick=Object.values(drag).find(p=>p.move),down=k=>keys[k]?1:0
+let f=pad.y+down('KeyW')-down('KeyS')+down('ArrowUp')-down('ArrowDown')+(stick?.dy||0),a=pad.x+down('KeyD')-down('KeyA')+(stick?.dx||0)
+if(ride){
+const px=x,pz=z,event=runs.slide(sled,dt,a);({x,z,vx,vz}=sled)
+const pace=hypot(vx,vz),to=Math.atan2(-vx,-vz);yaw+=Math.atan2(sin(to-yaw),cos(to-yaw))*(1-exp(-dt*(runs.current?3.6:2)));pitch=T.MathUtils.damp(pitch,-.17-Math.atan((height(x,z)-height(x+vx/pace*3,z+vz/pace*3))/3)*.85,5,dt)
+if(!sled.air)field.press(px,pz,x,z,.30,.30,.045,{edge:.13,rim:.09,pile:.45,cap:.05})
+if(event==='land'){spray.burst(x,sled.y+.05,z,vx*.35,1.2+1.6*sled.hit,vz*.35,26+Math.round(44*sled.hit),1.6);jolt=.10*sled.hit+.02}
+else if(event==='wall'&&pace>4)spray.burst(x,sled.y+.1,z,vx*.4,1.5,vz*.4,3,1.1)
+else if(!sled.air&&abs(a)>.3&&pace>5)spray.burst(x+cos(yaw)*a*.5,sled.y+.03,z-sin(yaw)*a*.5,vx*.35+cos(yaw)*a*1.2,.9,vz*.35-sin(yaw)*a*1.2,2,.5)
+if(sled.done){ride=false;const s=2/Math.max(1,pace);vx*=s;vz*=s;pitch=-.16;const opened=runs.finish(),n=runs.rides()[runs.current];toast(runs.demo?'What a ride!':opened?`🎉 ${opened.name} is open! ${touch?'Find it in the menu':'Press '+(RUNS.indexOf(opened)+1)+' to go there'}`:n<NEEDED&&runs.current<2?`Ride ${n} of ${NEEDED} on ${runs.run.name}`:`What a ride! ${n} so far`);show()}
+}else{
+yaw+=(down('ArrowLeft')-down('ArrowRight'))*dt*2
+running=!!(keys.ShiftLeft||keys.ShiftRight||pad.run||stick?.run);
+doing=play.update(dt,{x,z,y:pond(x,z)<1?-.055:height(x,z),yaw,pitch,ride,stuck,speed:hypot(vx,vz)});if(doing.lock)a=f=0
+const pushing=a||f
+// Momentum: quick to lean into a step, slower to wind up a run or stop from one.
+let speed=(stuck?0:drift?1.15-.35*T.MathUtils.smoothstep(1-deep(x,z),0,.7):ice?3.6:running?GAIT.run.speed:GAIT.walk.speed)/Math.max(1,hypot(a,f)),k=1-exp(-dt*(ice?(pushing?1.1:.42):pushing?(hypot(vx,vz)>2?4.2:6):hypot(vx,vz)>2?4.5:8))
+speed*=doing.slow
+vx+=((a*cos(yaw)-f*sin(yaw))*speed-vx)*k;vz+=((-f*cos(yaw)-a*sin(yaw))*speed-vz)*k
+if(doing.lock){const k=1-exp(-dt*14);vx+=(doing.vx-vx)*k;vz+=(doing.vz-vz)*k}
+let valid=(u,v)=>doing.lock||!play.blocked(u,v)&&!(abs(u+10)<4.3&&abs(v+15)<2.9)&&!trees.some(([X,Z])=>abs(X-u)<.42&&abs(Z-v)<.42)
+const [bx0,bx1,bz0,bz1]=runs.bounds()
+if(valid(x+vx*dt,z))x=clamp(x+vx*dt,bx0,bx1)
+if(valid(x,z+vz*dt))z=clamp(z+vz*dt,bz0,bz1)
+}
+powder(dt,pad)
+bunny.update(dt,t,x,z,hypot(vx,vz),runs.current===0)
+spray.step(dt);jolt=T.MathUtils.damp(jolt,0,7,dt)
+let top=atTop()
+label.textContent=stuck?'Snow pocket':ride?runs.run.ride:top?runs.run.top:runs.current?runs.run.name:ice?'Frozen pond':drift?'Deep snow':z<-4&&abs(x-14)<5?'Tubing hill':'Snow meadow'
+{const text=ride?'Riding…':top?'Ride tube　›':'↗　'+RUNS[choice].name;if(btn.textContent!==text)btn.textContent=text}
+{const next=play.hintText();hint.hidden=ride||play.busy||!next&&!top;hint.textContent=(pad.active?'A / Cross':touch?'Tap':'Press E')+(next?' to '+next:' to ride')}labels()
+if(stuck){
+ hint.hidden=false
+ hint.textContent=(pad.active?'Hold A / Cross':touch?'Hold here':'Hold Space')+' to climb out　'+Math.round(100*climb)+'%'
+}
+let instructions=pad.active?(ride?'Left stick　 Steer　 B / Circle　 Return':'Sticks　 Move & look　 RT / R2　 Run　 Y / Triangle　 Hill'):ride?(touch?'Drag to steer':'A / D　 Steer　　 R　 Return'):normal
+if(foot.dataset.mode!==instructions)foot.dataset.mode=instructions,foot.innerHTML=instructions
+bob+=dt*hypot(vx,vz)*3
+sway=T.MathUtils.damp(sway,ride||ice?0:Math.min(1,hypot(vx,vz)/3),9,dt)
+const target=(ride?sled.y:ice?-.055:height(x,z))+(ride?.72:1.19-.29*T.MathUtils.smoothstep(1-deep(x,z),0,.22))
+eye=T.MathUtils.damp(eye,target,ride?(sled.air?14:26):14,dt)
+const floor=ride?sled.y:pond(x,z)<1?-.055:height(x,z)
+const base=floor-(ice||ride?0:PACK)-.72*sink-.23*T.MathUtils.smoothstep(1-deep(x,z),0,.22)
+const rideNormal=new T.Vector3(height(x-.4,z)-height(x+.4,z),.8,height(x,z-.4)-height(x,z+.4)).normalize()
+if(ride){if(sled.air){tilt.lerp(shadeAt.set(vx,0,vz).multiplyScalar(-sled.vy*.004).add(up),1-exp(-2.5*dt))}else tilt.lerp(rideNormal,1-exp(-16*dt));tilt.normalize()}
+const slope=ride?Math.atan((height(x,z-1)-height(x,z+1))/2):0
+hipHeight=snap?base:T.MathUtils.damp(hipHeight,base,ride?50:22,dt)
+const rigged=pose.state.model==='rigged'
+pose({x,y:rigged&&ride?floor+.185-jolt:hipHeight-(ride?.17:0),z,vx,vz,ice,drift,ride,slope,dt,t,yaw,snap,sample,stamp,sink,climb,stuck,lastClimb,input:!!(a||f),normal:ride?tilt:null,heading:ride?Math.atan2(-vx,-vz):0,air:ride&&sled.air?clamp(sled.time*3-.45,0,1):0,act:ride?null:doing.act,face:ride?null:doing.face,steer:ride?(lean=T.MathUtils.damp(lean,-a,6,dt)):(lean=0)})
+lastClimb=climb
+if(!ride)play.settleBody()
+wade(dt,drift)
+contact.visible=pose.state.model!=='rigged'||ride
+contact.position.set(x,floor+.018,z)
+contact.rotation.x=Math.atan((height(x,z- .25)-height(x,z+.25))*2)
+contact.rotation.z=Math.atan((height(x+.25,z)-height(x-.25,z))*2)
+snap=false
+const pivot=eye+(ride?.23:-.24)-sink*.32
+let distance=(ride?3.9:3.0)*zoom
+for(let d=.3;d<=distance;d+=.15){
+ const cx=x+sin(yaw)*cos(pitch)*d,cz=z+cos(yaw)*cos(pitch)*d
+ if(height(cx,cz)>pivot-sin(pitch)*d-.16||(abs(cx+10)<4.2&&abs(cz+15)<3.45)||trees.some(([tx,tz])=>abs(tx-cx)<.46&&abs(tz-cz)<.46)){distance=Math.max(.7,d-.16);break}
+}
+distance=Math.max(.7,distance);
+peek=T.MathUtils.damp(peek,!ride&&(keys.KeyF||pad.look||looking)?1:0,6,dt)
+// Looking closer moves up to the explorer's own eyes, so their head never blocks the view.
+const near=T.MathUtils.smoothstep(peek,0,.75);distance=T.MathUtils.lerp(distance,-.12,near);bodyInView(distance>.62)
+// Scripted views (angel, decorating) ease in, then hand the camera back where it is.
+const shot=!ride&&doing.view;held=T.MathUtils.damp(held,shot?1:0,shot?2.2:3,dt)
+if(shot){yaw+=Math.atan2(sin(shot.yaw-yaw),cos(shot.yaw-yaw))*(1-exp(-1.9*dt));pitch=T.MathUtils.damp(pitch,shot.pitch,2.4,dt);shift=shot;const g=pose.rigged().angle;shiftX=-sin(g);shiftZ=-cos(g)}
+const off=held*(shift?.forward||0);if(shift)distance=T.MathUtils.lerp(distance,Math.min(distance,shift.distance),held)
+cam.position.set(x+shiftX*off+sin(yaw)*cos(pitch)*distance,pivot+.22*near-(shift?.lie||0)*held-sin(pitch)*distance,z+shiftZ*off+cos(yaw)*cos(pitch)*distance)
+cam.rotation.set(pitch,yaw,0,'YXZ')
+if(peek>.002){
+ const b=bunny.data;if(bunny.wrap.visible&&b.distance<26){const dx=b.x-cam.position.x,dz=b.z-cam.position.z,ay=Math.atan2(-dx,-dz),off=Math.atan2(sin(ay-yaw),cos(ay-yaw));if(abs(off)<.75){aim[0]=T.MathUtils.damp(aim[0],off,5,dt);aim[1]=T.MathUtils.damp(aim[1],Math.atan2(height(b.x,b.z)+.16-cam.position.y,hypot(dx,dz))-pitch,5,dt)}}
+ cam.rotation.set(pitch+aim[1]*peek,yaw+aim[0]*peek,0,'YXZ')
+}else aim[0]=aim[1]=0
+const fov=view-(view-24)*peek;if(abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
+{const s=runs.run.start,tx=ride?x:s[0]+(atTop()&&!ride?.95:0),tz=ride?z:s[1]+1
+tube.position.set(tx,(ride?floor:height(tx,tz))+TUBE*.21-jolt*.5,tz);tube.scale.set(TUBE*(1+jolt),TUBE*(1-jolt*2.2),TUBE*(1+jolt))
+tube.quaternion.setFromUnitVectors(up,ride?tilt:up);if(ride)tube.rotateY(Math.atan2(-vx,-vz))}
+cam.updateMatrixWorld();sightline.value.set(x,floor+.75,z).applyMatrix4(cam.matrixWorldInverse)
+reflection.visible=!runs.current&&(!LITE||pond(x,z)<2.4)
+sky.position.copy(cam.position);runs.shadows(x,z,r)
+if(!fall.userData.previous)fall.userData.previous=cam.position.clone();const delta=fall.userData.previous.sub(cam.position);fall.position.copy(cam.position);for(let i=1;i<arr.length;i+=3){for(let j=-1;j<=1;j++)arr[i+j]=T.MathUtils.euclideanModulo(arr[i+j]+delta.getComponent(j+1)+16,32)-16;arr[i]-=dt*(.65+i%7*.13);if(arr[i]<-16)arr[i]+=32;arr[i-1]+=dt*sin(t*.001+i)*.23}fall.userData.previous.copy(cam.position);flakes.attributes.position.needsUpdate=true
+field.flush();shade(shadeAt.set(x,floor+.55,z));r.render(scene,cam);requestAnimationFrame(frame)
+}
+show()
+if(touch)toast('Left thumb moves. Push further to run. Right thumb looks around.')
+// Compile everything that appears later (snowballs, carrot, coal, the loose backpack) behind the loading screen.
+pose.state.ready.then(()=>{const done=play.warm();r.compile(scene,cam);setTimeout(()=>{done();document.querySelector('#loading')?.remove()},250)})
+requestAnimationFrame(frame)
+
+
+
+const tour=new URLSearchParams(location.search).has('tour')
+// A repeating live demonstration of the real game. Any input takes over.
+if(tour)pose.state.ready.then(()=>{
+ const panel=document.createElement('button')
+ panel.style.cssText='top:auto;bottom:84px;right:auto;left:30px;background:#102432e6'
+ document.body.append(panel);runs.demo=true
+ let live=true,phase=-1,began=0,count=0,last=performance.now(),fps=0,low=999,once={}
+ const samples=[],tap=(name,when,run)=>{if(when&&!once[name]){once[name]=true;run()}}
+ function stop(){if(!live)return;live=false;keys={};looking=false;runs.demo=false;show();panel.remove()}
+ panel.onclick=stop
+ addEventListener('keydown',stop,{once:true})
+ canvas.addEventListener('pointerdown',stop,{once:true})
+ const turn=to=>yaw+=Math.atan2(sin(to-yaw),cos(to-yaw))*.05
+ const lane=()=>{const n=z+4+hypot(vx,vz)*.45,c=(vx*(n-z)-vz*(runs.run.cx(n)-x))/(hypot(vx,vz)*hypot(runs.run.cx(n)-x,n-z)+1e-6);keys.KeyD=c>.12;keys.KeyA=c<-.12}
+ const hill=i=>({name:RUNS[i].name,start(){visit(i)},run(s){tap('go',s>2,board);if(ride)lane();return s>4&&!ride}})
+ function snowman(s){
+  const m=play.men.at(-1),q=play.mode;keys={}
+  if(play.busy)return false
+  if(m?.face===4&&m.balls.length===3){turn(Math.atan2(x-m.x,z-m.z)+.5);keys.KeyS=(once.back??=s)&&s<once.back+1.2;return s>once.back+5}
+  if(m?.balls.length===3){tap('face'+m.face,true,()=>play.context());return false}
+  if(q==='none'){play.rollKey();return false}
+  if(q==='roll'){const need=m?[0,.21,.16][m.balls.length]:.30;keys.KeyW=true;if(play.ball.r<need)yaw+=.0085;else if(!m)play.context();else{turn(Math.atan2(x-m.x,z-m.z));if(hypot(x-m.x,z-m.z)<1.8)play.context()}}
+  return s>110
+ }
+ const steps=[
+  {name:'Look around',start(){reset()},run:s=>(yaw+=.004,s>4)},
+  {name:'Skate on the pond',start(){reset();yaw=.48},run:s=>(keys.KeyW=s<11,s>13)},
+  {name:'Deep snow',start(){reset();yaw=-.46},run:s=>(keys.KeyW=z>4,keys.Space=buriedFor>1.3,s>17)},
+  {name:'Watch the bunny',start(){reset();const b=bunny.data;yaw=Math.atan2(x-b.x,z-b.z)},run(s){const b=bunny.data;turn(Math.atan2(x-b.x,z-b.z));looking=s>1&&s<10;keys.KeyW=s>10.5&&s<14;return s>15.5}},
+  {name:'Snow angel',start(){reset()},run:s=>(tap('angel',s>.6,()=>play.angel()),s>17)},
+  {name:'Throw a snowball',start(){reset();yaw=.9},run:s=>(tap('scoop',s>.5,()=>play.ballKey()),tap('throw',s>3.6,()=>play.ballKey()),s>7)},
+  {name:'Build a snowman',start(){reset()},run:snowman},
+  hill(0),hill(1),hill(2)]
+ function demo(t){
+  if(!live)return
+  if(Array.from(navigator.getGamepads?.()||[]).some(p=>p?.buttons.some(b=>b.pressed)||p?.axes.some(a=>abs(a)>.2)))return stop()
+  count++
+  if(t-last>=1000){fps=Math.round(count*1000/(t-last));last=t;count=0;samples.push([steps[phase]?.name,fps])}
+  const s=(t-began)/1000
+  if(phase<0||steps[phase].run(s)){phase=(phase+1)%steps.length;began=t;once={};keys={};looking=false;steps[phase].start()}
+  panel.textContent='Live tour　•　'+steps[phase].name+'　•　'+fps+' FPS　 |　 Take over'
+  requestAnimationFrame(demo)
+ }
+ window.tourSamples=samples
+ requestAnimationFrame(demo)
+})
+
+// Read-only hooks for the automated checks, plus direct placement when ?debug is present.
+window.frostpine={field,play,bunny,meadow,runs,RUNS,sled,visit,ready:pose.state.ready,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
+ ...(new URLSearchParams(location.search).has('debug')?{place(nx,nz,ny=0,np=-.18){reset();x=nx;z=nz;yaw=ny;pitch=np;eye=height(x,z)+1.19},look(ny,np=pitch){yaw=ny;pitch=np},cam,zoom(v){zoom=v}}:{})}

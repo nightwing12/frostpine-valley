@@ -1,0 +1,13 @@
+node_modules/
+test.jpg
+ride.jpg
+front.jpg
+back.jpg
+.blender/
+*.js.tmp
+character/cache/
+character/textures/
+character/preview.js
+character/preview-data.js
+character/__pycache__/
+*.blend1
