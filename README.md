@@ -6,7 +6,7 @@ A small, peaceful winter playground in the browser. Open `index.html` directly (
 
 - **Three tubing hills.** Meadow Hill is open from the start. Ride it five times to open Pine Ridge, then ride that five times to open Thunder Peak: longer, faster, with banked turns and jumps. Rides are remembered on the device.
 - **Snow angels.** The explorer takes off the backpack, lies back, sweeps and gets up. The shape is pressed by the actual limbs and stays behind.
-- **Snowballs and snowmen.** Scoop a snowball and throw it, or roll it. Past 26 cm across it is too heavy to throw. Stack three, then add the carrot and coal from the backpack.
+- **Snowballs and snowmen.** Scoop a snowball and throw it, or roll it. Past 26 cm across it is too heavy to throw. Stack three, then add a carrot, coal, stick arms and a top hat from the backpack.
 - **A shy bunny** lives in the meadow. Look closer from a distance; it hops away if approached.
 - Skate on the pond, wade through drifts and climb out of the snow pocket between the pond and the hill.
 

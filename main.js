@@ -376,7 +376,7 @@ if(tour)started.then(()=>{
  function snowman(s){
   const m=play.men.at(-1),q=play.mode;keys={}
   if(play.busy)return false
-  if(m?.face===4&&m.balls.length===3){turn(Math.atan2(x-m.x,z-m.z)+.5);keys.KeyS=(once.back??=s)&&s<once.back+1.2;return s>once.back+5}
+  if(m?.face===play.finished&&m.balls.length===3){turn(Math.atan2(x-m.x,z-m.z)+.5);keys.KeyS=(once.back??=s)&&s<once.back+1.2;return s>once.back+5}
   if(m?.balls.length===3){tap('face'+m.face,true,()=>play.context());return false}
   if(q==='none'){play.rollKey();return false}
   if(q==='roll'){const need=m?[0,.21,.16][m.balls.length]:.30;keys.KeyW=true;if(play.ball.r<need)yaw+=.0085;else if(!m)play.context();else{turn(Math.atan2(x-m.x,z-m.z));if(hypot(x-m.x,z-m.z)<1.8)play.context()}}

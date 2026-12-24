@@ -56,13 +56,17 @@ export function angelPose(t){
  return p
 }
 const reachDown=pose({hips:[34],spine:[28],chest:[18],neck:[-6],head:[-6],thigh:[-86,0,9],shin:[112],foot:[-28]},{pos:[0,-.33,-.09]})
-export const SCOOP=2.1,THROW=.95,PLACE=1.05,LIFT=1.25,DECOR=2.6,PAT=1.1
+export const SCOOP=2.1,THROW=.95,PLACE=1.05,LIFT=1.25,DECOR=2.6,PAT=1.1,DRESS=3.1
 const scoopTrack=track([[0,stand],[.5,reachDown],[.88,reachDown],[1.35,pose({hips:[5],spine:[6],chest:[6],neck:[8],head:[12]},{pos:[0,-.02,0]})],[1.85,pose({spine:[3],chest:[3],neck:[6],head:[10]})],[SCOOP,stand]])
 const liftTrack=track([[0,pose({hips:[30],spine:[24],chest:[14],head:[-18],thigh:[-60],shin:[80],foot:[-22]},{pos:[0,-.17,-.09]})],[.4,pose({hips:[34],spine:[24],chest:[14],head:[-16],thigh:[-92,0,12],shin:[118],foot:[-28]},{pos:[0,-.34,-.13]})],[.9,pose({hips:[8],spine:[-3],chest:[-4],head:[-2],thigh:[-24,0,6],shin:[32],foot:[-10]},{pos:[0,-.06,-.03]})],[LIFT,pose({hips:[-4],spine:[-5],chest:[-4],head:[6],thigh:[-3],shin:[10]},{pos:[0,-.012,-.02]})]])
 const placeTrack=track([[0,pose({hips:[-4],spine:[-5],chest:[-4],head:[6],thigh:[-3],shin:[10]},{pos:[0,-.012,-.02]})],[.5,pose({hips:[10],spine:[4],chest:[6],head:[-12],toe:[-18],foot:[18]},{pos:[0,.030,.05]})],[.7,pose({hips:[10],spine:[5],chest:[6],head:[-8]},{pos:[0,.012,.05]})],[PLACE,stand]])
 const decorTrack=track([[0,stand],[.5,pose({chest:[2,-10,-2],spine:[2,-6],head:[4,-12,3]})],[.95,pose({chest:[2,-6],head:[14,-6]})],[1.45,pose({hips:[8],spine:[6],chest:[6,8],head:[-10]},{pos:[0,.005,.03]})],[2.15,pose({hips:[8],spine:[6],chest:[6,8],head:[-8]},{pos:[0,.005,.03]})],[DECOR,stand]])
+// Both hands go behind to the pack, come forward with something, then place it: arms at chest height, a hat up on tiptoe.
+const dressTrack=up=>track([[0,stand],[.5,pose({chest:[-3],spine:[-2],head:[5]})],[.95,pose({chest:[1],head:[12]})],[1.35,pose({chest:[2],head:[up?4:8]})],
+ [1.95,up?pose({hips:[9],spine:[4],chest:[3],head:[-20],toe:[-20],foot:[20]},{pos:[0,.036,.055]}):pose({hips:[10],spine:[7],chest:[6],head:[-8]},{pos:[0,0,.04]})],
+ [2.45,up?pose({hips:[9],spine:[4],chest:[3],head:[-20],toe:[-16],foot:[16]},{pos:[0,.030,.055]}):pose({hips:[10],spine:[7],chest:[6],head:[-6]},{pos:[0,0,.04]})],[DRESS,stand]])
 const patTrack=track([[0,pose({hips:[24],spine:[20],chest:[10],head:[-14]},{pos:[0,-.10,-.06]})],[.75,pose({hips:[24],spine:[18],chest:[10],head:[-10]},{pos:[0,-.10,-.05]})],[PAT,stand]])
-export const TRACKS={angel:angelPose,scoop:scoopTrack,lift:liftTrack,place:placeTrack,decor:decorTrack,pat:patTrack}
+export const TRACKS={angel:angelPose,scoop:scoopTrack,lift:liftTrack,place:placeTrack,decor:decorTrack,pat:patTrack,sticks:dressTrack(false),hat:dressTrack(true)}
 export const HANDS={
  // Local hand paths: x to the child's left, y up from the soles, z forward.
  scoop:{R:vec([0,-.24,.60,.12],[.5,-.13,.06,.40],[.82,-.055,.055,.40],[1.3,-.050,.79,.27],[1.8,-.05,.79,.27],[SCOOP,-.17,.76,.25]),L:vec([0,.24,.60,.12],[.5,.13,.06,.40],[.82,.055,.055,.40],[1.3,.050,.82,.27],[1.8,.05,.82,.27],[SCOOP,.22,.62,.12])},

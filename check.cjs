@@ -82,11 +82,12 @@ const parts={
     if(tier){run(120,()=>!p.busy);onkeydown({code:'KeyC'});run(140,()=>p.mode==='roll');p.ball.r=[0,.23,.17][tier];run(3)}
     onkeydown({code:'KeyE'});run(400,()=>p.men[0]?.balls.length===tier+1);run(120,()=>!p.busy)}
    out.tiers=p.men[0]?.balls.length;out.sizes=p.men[0]?.balls.every((b,i,a)=>!i||b.r<a[i-1].r)
-   for(let i=0;i<4;i++){onkeydown({code:'KeyE'});run(400,()=>p.men[0].face===i+1);run(60,()=>!p.busy)}
-   out.face=p.men[0]?.face;out.pieces=p.men[0]?.group?.children.length;return out})
+   for(let i=0;i<6;i++){onkeydown({code:'KeyE'});run(400,()=>p.men[0].face===i+1);run(60,()=>!p.busy)}
+   out.face=p.men[0]?.face;out.pieces=p.men[0]?.group?.children.length;const m=p.men[0],bits=m.group.children;out.top=bits.at(-1).position.y-m.balls[2].mesh.position.y;out.wide=0;for(const b of bits.slice(-3,-1)){b.geometry.computeBoundingBox();const v=b.geometry.boundingBox.max.clone().applyMatrix4(b.matrix);out.wide+=Math.abs(v.x)}return out})
   assert.equal(r.angelStarts,'angel');assert.ok(r.angelEnds&&r.packBack,'angel finishes and the pack goes back on');assert.ok(r.print<-.05&&r.wings.every(d=>d<-.03),'the angel stays pressed in the snow '+JSON.stringify(r))
   assert.ok(r.scooped&&r.thrown&&r.landed,'snowball '+JSON.stringify(r));assert.ok(r.rolling&&r.grew,'the ball grows as it rolls '+JSON.stringify(r));assert.equal(r.tooBig,'roll','a big ball cannot be picked up or thrown')
-  assert.equal(r.tiers,3);assert.ok(r.sizes);assert.equal(r.face,4);assert.equal(r.pieces,11,'carrot, two eyes, five smile pieces, three buttons')
+  assert.equal(r.tiers,3);assert.ok(r.sizes);assert.equal(r.face,6);assert.equal(r.pieces,14,'carrot, two eyes, five smile pieces, three buttons, two arms, a hat')
+  assert.ok(r.top>.05&&r.wide>.7,'hat on top, arms out to the sides '+JSON.stringify(r))
  },
  async bunny(page){
   const r=await page.evaluate(async()=>{

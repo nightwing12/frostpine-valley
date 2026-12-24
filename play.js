@@ -1,11 +1,11 @@
 // Things to do in the snow: angels, snowballs and snowmen.
 import * as T from 'three'
-import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {ANGEL,TRACKS,HANDS,SCOOP,THROW,PLACE,LIFT,DECOR,PAT,throwTwist,rollPose} from './acts.js'
+import {mergeVertices,mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {ANGEL,TRACKS,HANDS,SCOOP,THROW,PLACE,LIFT,DECOR,PAT,DRESS,throwTwist,rollPose} from './acts.js'
 const {clamp,damp,lerp,smoothstep}=T.MathUtils,wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const HELD=.05,PACKED=.085,HEAVY=.13           // hand-sized, rolling start, too big to throw
 export const TIERS=[{min:.25,cap:.33,name:'bottom'},{min:.19,cap:.245,name:'middle'},{min:.14,cap:.18,name:'head'}]
-export const FACE=['carrot','eyes','smile','buttons']
+export const FACE=['carrot','eyes','smile','buttons','arms','hat']
 export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,noise,toast,shadows,flake,startle}){
  let mode='none',clock=0,act=null,actClock=0,ball=null,men=[],flying=[],splats=[],go=null,item=null,roll=0,area=0,announced='',view=null
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),UP=V(0,1,0),me={x:0,y:0,z:0,angle:0},F=V(),L=V(),hands={R:{p:V(),w:0,f:V(),n:V()},L:{p:V(),w:0,f:V(),n:V()}},packAt=V(),packTurn=new T.Quaternion(),tmp=V(),tmp2=V()
@@ -28,6 +28,19 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
  const carrotShape=(()=>{const pts=[];for(let i=0;i<=26;i++){const t=i/26;pts.push(new T.Vector2(t===1?0:.0185*Math.pow(1-t,.62)*(1+.055*Math.sin(t*61))+.0006,t*.135))}pts.unshift(new T.Vector2(0,-.002));const g=new T.LatheGeometry(pts,18).rotateX(Math.PI/2),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)+.05*p.getZ(i)**2);g.computeVertexNormals();return g})()
  const coalShape=(()=>{const g=new T.IcosahedronGeometry(1,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=.78+.36*noise(x*2.3+4,y*2.1+z*1.7);p.setXYZ(i,x*k,y*k,z*k*.8)}g.computeVertexNormals();return g})()
  const carrot=()=>{const m=new T.Mesh(carrotShape,orange);m.castShadow=true;return m},coal=(r=.017)=>{const m=new T.Mesh(coalShape,coalStuff);m.scale.setScalar(r*(.88+.24*Math.random()));m.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);m.castShadow=true;return m}
+ // ---- stick arms: a tapered, slightly crooked branch with twigs, growing along +Y ----
+ const bark=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.95}),felt=new T.MeshStandardMaterial({color:0x15161a,roughness:.88,side:T.DoubleSide}),ribbon=new T.MeshStandardMaterial({color:0x8f1f2b,roughness:.55,side:T.DoubleSide})
+ const twig=(points,r0,r1,rows,sides)=>{const curve=new T.CatmullRomCurve3(points.map(p=>V(...p))),g=new T.TubeGeometry(curve,rows,1,sides,false),p=g.attributes.position,c=new Float32Array(p.count*3)
+  for(let i=0;i<=rows;i++){const o=curve.getPointAt(i/rows),t=i/rows;for(let j=0;j<=sides;j++){const k=i*(sides+1)+j,n=noise(j%sides*1.9+3,i*.8+points[1][0]*90),rad=lerp(r0,r1,t)*(.86+.34*n+(i%7===3?.14:0));tmp.fromBufferAttribute(p,k).sub(o).multiplyScalar(rad*(i===rows?.35:1)).add(o);p.setXYZ(k,tmp.x,tmp.y,tmp.z);const d=.55+.75*n;c.set([.155*d,.092*d,.055*d],k*3)}}
+  g.setAttribute('color',new T.BufferAttribute(c,3));g.deleteAttribute('uv');g.computeVertexNormals();return g}
+ const branches=[1,-1].map(s=>mergeGeometries([twig([[0,-.09,0],[.006*s,.06,.004],[-.010*s,.17,-.006],[.012*s,.29,.008],[.004*s,.41,.0]],.0125,.0042,28,8),
+  twig([[-.006*s,.225,0],[.035*s,.275,.012],[.062*s,.345,.018]],.0068,.0026,10,6),twig([[.012*s,.29,.008],[-.030*s,.335,.0],[-.050*s,.392,-.012]],.0060,.0024,10,6),twig([[-.008*s,.15,-.004],[-.028*s,.178,-.016],[-.036*s,.212,-.022]],.0050,.0022,6,6)]))
+ const stick=s=>{const m=new T.Mesh(branches[s>0?0:1],bark);m.castShadow=m.receiveShadow=true;return m}
+ // ---- a collapsible felt top hat, brim at y=0; "crown" squashes flat to fit in the pack ----
+ const lathe=(pts,shape)=>{const g=new T.LatheGeometry(new T.SplineCurve(pts.map(p=>new T.Vector2(...p))).getPoints(pts.length*4),40),p=g.attributes.position;if(shape)for(let i=0;i<p.count;i++)shape(p,i);g.computeVertexNormals();return g}
+ const crownShape=lathe([[.0001,.176],[.060,.177],[.106,.175],[.112,.168],[.108,.13],[.103,.08],[.102,.03],[.104,.0]]),bandShape=lathe([[.1035,.040],[.1062,.037],[.1058,.010],[.1045,.004]])
+ const brimShape=lathe([[.100,.0],[.125,-.002],[.150,.001],[.164,.009],[.168,.014],[.165,.010],[.150,-.004],[.125,-.007],[.100,-.005]],(p,i)=>{const x=p.getX(i),z=p.getZ(i),k=smoothstep(Math.hypot(x,z),.11,.168);p.setXYZ(i,x,p.getY(i)+k*(x*x-z*z)*.55,z)})
+ function topHat(){const g=new T.Group(),crown=g.crown=new T.Group();crown.add(new T.Mesh(crownShape,felt),new T.Mesh(bandShape,ribbon));g.add(crown,new T.Mesh(brimShape,felt));g.traverse(o=>o.castShadow=o.receiveShadow=true);return g}
  const inside=()=>men.filter(m=>m.area===area),building=()=>inside().find(m=>m.balls.length<3)
  const tier=()=>TIERS[building()?.balls.length??0],capNow=()=>{const m=building();return m?Math.min(tier().cap,m.balls.at(-1).r*.78):TIERS[0].cap}
  const mine=()=>{let best=null,d=1.9;for(const m of inside()){const k=Math.hypot(m.x-me.x,m.z-me.z);if(m.balls.length===3&&m.face<FACE.length&&k<d){d=k;best=m}}return best}
@@ -73,14 +86,14 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
    if(!m){if(blocked(ball.x,ball.z,.15)){toast('A little more room is needed here');return true}settle(ball,.03);men.push({area,x:ball.x,z:ball.z,balls:[ball],face:0,angle:0,group:null});ball=null;mode='none';start('pat');toast('That is the bottom! Now roll a middle');return true}
    if(Math.hypot(m.x-me.x,m.z-me.z)<2.1){start('lift');return true}
   }
-  if(mode==='none'){const m=mine();if(m){if(!m.face)m.angle=Math.atan2(me.x-m.x,me.z-m.z);const d=m.balls[0].r+.21;walk(m.x+Math.sin(m.angle)*d,m.z+Math.cos(m.angle)*d,Math.atan2(me.x-m.x,me.z-m.z),()=>{item=null;start('decor')},m);return true}}
+  if(mode==='none'){const m=mine();if(m){if(!m.face)m.angle=Math.atan2(me.x-m.x,me.z-m.z);const d=m.balls[0].r+.21;walk(m.x+Math.sin(m.angle)*d,m.z+Math.cos(m.angle)*d,Math.atan2(me.x-m.x,me.z-m.z),()=>{item=null;start(m.face<4?'decor':'dress')},m);return true}}
   return false
  }
  function walk(x,z,_,then,man){go={x,z,then,man,time:0}}
  function hintText(){
   if(!free)return null;if(busy())return null
   if(mode==='roll'){const m=building();if(ball.r>=tier().min)return m?(Math.hypot(m.x-me.x,m.z-me.z)<2.1?`lift the ${tier().name} on`:null):'make this the bottom of a snowman'}
-  if(mode==='none'){const m=mine();if(m)return ['give it a carrot nose','add coal eyes','add a coal smile','add coal buttons'][m.face]}
+  if(mode==='none'){const m=mine();if(m)return ['give it a carrot nose','add coal eyes','add a coal smile','add coal buttons','add stick arms','put on the top hat'][m.face]}
   return null
  }
  function parts(m){
@@ -94,6 +107,10 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
   if(k===2)return [-.52,-.28,0,.28,.52].map(a=>({...surface(m,2,a,-.50+.62*a*a),make:()=>coal(.0185)}))
   return [.52,.16,-.2].map(e=>({...surface(m,1,0,e),make:()=>coal(.027)}))
  }
+ const tmpQ=new T.Quaternion()
+ // Where each stick enters the middle ball, on the side of the hand that holds it, and which way it points.
+ function limbs(m){const out={};for(const [k,s] of [['L',-1],['R',1]]){const q=surface(m,1,s*1.12,.34),d=V(s*.80,.56+(s>0?.10:0),.24).normalize();const p=world(m,q.p,V());d.applyAxisAngle(UP,m.angle);out[k]={p,d,q:new T.Quaternion().setFromUnitVectors(UP,d)}}return out}
+ function crownPoint(m){const b=m.balls[2],k=b.r/.168,p=V(.014*k,b.mesh.position.y+b.r*.80,-.012*k);return {k,p:world(m,p,V()),q:new T.Quaternion().setFromEuler(new T.Euler(-.09,m.angle,-.10,'YXZ'))}}
  const world=(m,p,out)=>out.copy(p).applyAxisAngle(UP,m.angle).add(tmp2.set(m.x,0,m.z))
 
  function reset(index){
@@ -143,7 +160,7 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
   }else if(act==='place'){
    const m=building(),low=m.balls.at(-1),y=low.mesh.position.y+low.r*.80+ball.r*.76,a=ease(clamp(t/.58,0,1));out.act={pose:TRACKS.place(t),w:ease(w(t+.3,.3,PLACE))};out.face=Math.atan2(me.x-m.x,me.z-m.z)
    carryPoint(tmp);ball.mesh.position.set(lerp(tmp.x,m.x,a),lerp(tmp.y,y,Math.min(1,a*1.15))+.05*Math.sin(Math.PI*a),lerp(tmp.z,m.z,a));sides(ball,ease(clamp((.95-t)/.28,0,1)))
-   if(t>=PLACE){ball.mesh.position.set(m.x,y,m.z);ball.x=m.x;ball.z=m.z;ball.mesh.castShadow=true;ball.mesh.layers.disable(3);m.balls.push(ball);spray.burst(m.x,y-ball.r*.7,m.z,0,.5,0,14,ball.r*1.6);ball=null;mode='none';act=null;shadows();toast(m.balls.length===2?'Great! Now roll a smaller one for the head':'Your snowman needs a face. There is a carrot and coal in your backpack!')}
+   if(t>=PLACE){ball.mesh.position.set(m.x,y,m.z);ball.x=m.x;ball.z=m.z;ball.mesh.castShadow=true;ball.mesh.layers.disable(3);m.balls.push(ball);spray.burst(m.x,y-ball.r*.7,m.z,0,.5,0,14,ball.r*1.6);ball=null;mode='none';act=null;shadows();toast(m.balls.length===2?'Great! Now roll a smaller one for the head':'Your snowman needs a face. Look what is in your backpack!')}
   }else if(act==='decor'){
    const m=mine();if(!m){act=null}else{
    out.act={pose:TRACKS.decor(t),w:ease(w(t,.3,DECOR))};out.face=Math.atan2(me.x-m.x,me.z-m.z);out.view={yaw:out.face-.5,pitch:-.10,distance:1.75,forward:.42}
@@ -153,7 +170,25 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
    if(t>.72&&!item){item=list[0].nose?carrot():coal(.017);scene.add(item)}
    m.done??=0;const placed=t>=2.17?list.length:n;while(m.done<placed&&t>1.45){const e=list[m.done],o=e.make();o.position.copy(e.p);if(e.nose)o.quaternion.setFromUnitVectors(V(0,0,1),e.d);parts(m).add(o);m.done++;const s=world(m,e.p,V());spray.burst(s.x,s.y,s.z,d.x*.3,.2,d.z*.3,3,.05);if(m.done===list.length&&item){item.removeFromParent();item=item.used={}}shadows()}
    if(item?.isMesh&&list[n].nose)item.quaternion.setFromUnitVectors(V(0,0,1),d)
-   if(t>=DECOR){act=null;m.done=0;m.face++;item=null;toast(m.face<FACE.length?['','Now some coal eyes','Now a big coal smile','And some coal buttons'][m.face]:'⛄ Your snowman is finished!');if(m.face===FACE.length)for(let i=0;i<6;i++)spray.burst(m.x,m.balls[2].mesh.position.y+.15,m.z,0,1.8,0,8,.7)}
+   if(t>=DECOR){act=null;m.done=0;m.face++;item=null;toast(m.face<FACE.length?['','Now some coal eyes','Now a big coal smile','And some coal buttons','Now two stick arms'][m.face]:'')}
+  }}else if(act==='dress'){
+   const m=mine();if(!m){act=null}else{
+   const hat=FACE[m.face]==='hat',towards=ease(clamp((t-(hat?1.42:1.2))/.55,0,1)),back=ease(clamp((t-2.35)/.5,0,1)),reachIn=towards*(1-back)
+   out.act={pose:TRACKS[hat?'hat':'sticks'](t),w:ease(w(t,.3,DRESS))};out.face=Math.atan2(me.x-m.x,me.z-m.z);out.view={yaw:out.face-.55,pitch:-.10,distance:hat?1.95:2.05,forward:.42}
+   if(t>.72&&!item){item=new T.Group();if(hat)item.add(topHat());else item.add(stick(1),stick(-1));scene.add(item)}
+   const ends=hat?null:limbs(m),top=hat?crownPoint(m):null
+   for(const [k,s] of [['R',-1],['L',1]]){const h=hands[k],o=HANDS.decorOut(Math.min(t,1.15));let near;local(o[0]*-s,o[1],o[2],h.p)
+    if(hat){const q=smoothstep(t,.95,1.2);local(s*lerp(.13,.150*top.k,q),lerp(o[1],.93,q),lerp(o[2],.30,q),h.p);near=top.p.clone().addScaledVector(L,s*.150*top.k).addScaledVector(F,-.075*top.k)}else near=ends[k].p.clone().addScaledVector(ends[k].d,.085+.05*(1-smoothstep(t,1.72,2.0)))
+    if(t>2.35)local(s*.2,.72,.22,h.p);h.p.lerp(near,t>2.35?1-back:towards);h.w=ease(clamp(t/.3,0,1))*ease(clamp((DRESS-t)/.35,0,1))
+    if(t<.85){dir(h.f,-.2*s,-.5,-.6);dir(h.n,-.3*s,-.2,-1)}else if(hat){dir(h.f,-.25*s,.15,1);dir(h.n,-.25*s,.9,.15)}else{dir(h.f,.15*s,.35,1);dir(h.n,-.35*s,-.75,.2)}}
+   if(item&&!item.used){const carried=smoothstep(t,.95,1.3),set=t>=(hat?2.12:2.02)
+    if(hat){const g=item.children[0],pop=t<1.22?0:Math.min(1,(t-1.22)/.10),spring=pop<1?pop:1+.10*Math.exp(-(t-1.32)*16)*Math.cos((t-1.32)*55);g.scale.setScalar(top.k);g.crown.scale.y=lerp(.12,1,spring)
+     // Held level between both hands; the hands were placed first, so the brim follows them.
+     g.position.copy(hands.R.p).add(hands.L.p).multiplyScalar(.5).addScaledVector(F,.075*top.k).lerp(top.p,smoothstep(t,1.8,2.05));g.quaternion.slerpQuaternions(tmpQ.setFromEuler(new T.Euler((1-carried)*-1.1,me.angle,0,'YXZ')),top.q,towards)
+     g.position.y+=.05*Math.sin(Math.PI*towards)
+    }else for(const [k,i] of [['R',0],['L',1]]){const g=item.children[i],e=ends[k],hold=dir(tmp,(k==='L'?1:-1)*.35,1,.25).clone();g.quaternion.slerpQuaternions(tmpQ.setFromUnitVectors(UP,hold),e.q,towards);const along=V(0,1,0).applyQuaternion(g.quaternion);rigged().act.palm(k,g.position);if(t<=.75)g.position.copy(hands[k].p);g.position.addScaledVector(along,-.10).lerp(tmp.copy(e.p).addScaledVector(e.d,.05*(1-smoothstep(t,1.72,2.0))),smoothstep(t,1.45,1.75))}
+    if(set){const all=[...item.children],home=parts(m);home.updateMatrixWorld(true);for(const g of all){home.attach(g);const s=g.getWorldPosition(V());for(let i=0;i<(hat?3:1);i++)spray.burst(s.x,s.y,s.z,0,hat?.7:.3,0,hat?6:7,hat?.35:.12)}item.removeFromParent();item.used=true;shadows()}}
+   if(t>=DRESS){act=null;item=null;m.face++;toast(hat?'⛄ Your snowman is finished!':'One last thing: a top hat!');if(hat)for(let i=0;i<6;i++)spray.burst(m.x,m.balls[2].mesh.position.y+.15,m.z,0,1.8,0,8,.7)}
   }}
   if(!act&&mode==='hold'){const h=hands.R;local(-.17,.76+.008*Math.sin(clock*7)*Math.min(1,s.speed),.25,h.p);h.w=1;dir(h.f,.25,.12,1);dir(h.n,.15,1,-.1)}
   if(mode==='carry'){carryPoint(ball.mesh.position);if(!act){sides(ball,1);out.act={add:{hips:[-4,0,0],spine:[-5,0,0],chest:[-4,0,0]},addW:1}}}
@@ -219,6 +254,6 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
    limb('thigh'+k,'shin'+k,.086,.066);limb('shin'+k,'foot'+k,.062,.052)}
   const u=(actClock-ANGEL.sweepFrom)/ANGEL.sweep;if(u>0&&u<ANGEL.count&&Math.random()<.5){const k=Math.random()<.5?'L':'R',p=at('hand'+k),v=Math.sin(2*Math.PI*u)*(k==='L'?1:-1);spray.burst(p.x,height(p.x,p.z)+.02,p.z,L.x*v*.5-F.x*Math.abs(v)*.4,.4*Math.abs(v),L.z*v*.5-F.z*Math.abs(v)*.4,1,.25)}
  }
- function warm(){const group=new T.Group(),pack=rigged()?.pack;group.add(new T.Mesh(lump,packed),carrot(),coal());group.position.set(me.x,-40,me.z);group.traverse(o=>o.frustumCulled=false);scene.add(group);if(pack){pack.prop.position.set(0,-40,0);pack.prop.visible=true}return()=>{group.removeFromParent();if(pack)pack.prop.visible=pack.off}}
- return {warm,update,settleBody,reset,angel,ballKey,rollKey,context,hintText,blocked:(x,z)=>mode==='roll'&&!act&&solid(x+F.x*(.29+ball.r),z+F.z*(.29+ball.r),ball.r*.8)||inside().some(m=>Math.hypot(m.x-x,m.z-z)<m.balls[0].r+.13)||loose.some(b=>b.area===area&&Math.hypot(b.x-x,b.z-z)<b.r+.12),get mode(){return mode},get act(){return act},get clock(){return actClock},get ball(){return ball},men,loose,flying,splats,get busy(){return busy()}}
+ function warm(){const group=new T.Group(),pack=rigged()?.pack;group.add(new T.Mesh(lump,packed),carrot(),coal(),stick(1),topHat());group.position.set(me.x,-40,me.z);group.traverse(o=>o.frustumCulled=false);scene.add(group);if(pack){pack.prop.position.set(0,-40,0);pack.prop.visible=true}return()=>{group.removeFromParent();if(pack)pack.prop.visible=pack.off}}
+ return {warm,finished:FACE.length,update,settleBody,reset,angel,ballKey,rollKey,context,hintText,blocked:(x,z)=>mode==='roll'&&!act&&solid(x+F.x*(.29+ball.r),z+F.z*(.29+ball.r),ball.r*.8)||inside().some(m=>Math.hypot(m.x-x,m.z-z)<m.balls[0].r+.13)||loose.some(b=>b.area===area&&Math.hypot(b.x-x,b.z-z)<b.r+.12),get mode(){return mode},get act(){return act},get clock(){return actClock},get ball(){return ball},men,loose,flying,splats,get busy(){return busy()}}
 }
