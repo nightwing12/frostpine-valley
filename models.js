@@ -80,22 +80,23 @@ function seeThrough(m){
   {vec3 f=-vViewPosition;float t=dot(f,uSight)/dot(uSight,uSight);if(t>-.1&&t<.93){float d=length(f-uSight*max(t,0.)),grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(smoothstep(1.25,.55,d)>grain)discard;}}`)}
  return m
 }
-export function forest(scene,trees,height,rand){
+// light: fewer, broader boughs, for phones and for the densely planted forest.
+export function forest(scene,trees,height,rand,light=LITE){
+ const boughs=[]          // exact resting points on the snow of some boughs, for a nine metre tree
  // Model staggered sprays of needles with individual snow caps for nearby trees.
- const sites=trees.filter(([x,z])=>Math.abs(x)<28&&Math.abs(z)<30)
  const template=new T.Group()
  const bark=seeThrough(new T.MeshStandardMaterial({color:0x392d27}))
  const leaf=seeThrough(new T.MeshStandardMaterial({color:0x173831,flatShading:true}))
  const snow=seeThrough(new T.MeshStandardMaterial({color:0xd2e4f5}))
  template.add(new T.Mesh(new T.CylinderGeometry(.035,.193,9,9).translate(0,4.5,0),bark))
  const spray=bough(false),blanket=bough(true)
- const whorls=LITE?46:72,wider=LITE?1.3:1          // fewer, broader boughs on phones
+ const whorls=LITE?46:light?54:72,wider=LITE?1.3:light?1.2:1
  for(let j=0;j<whorls;j++){
   let a=j*2.4,h=1.1+j*7.776/whorls,len=(9.6-h)*(.16+rand()*.12)
   for(let k=-1;k<=1;k++){
    const direction=a+k*.32
    for(const cap of [false,true]){
-    if(cap&&(rand()<.15||LITE&&k))continue
+    if(cap&&(rand()<.15||light&&k))continue
     const p=new T.Mesh(cap?blanket:spray,cap?snow:leaf)
     const size=len*(k===0?1:.76)
     p.scale.set((.16*size+.025)*wider,cap?.056*size+.034:.11*size+.03,.54*size)
@@ -105,13 +106,16 @@ export function forest(scene,trees,height,rand){
    }
   }
  }
+ {const v=new T.Vector3();template.updateMatrixWorld(true);for(const p of template.children){if(p.material!==snow||p.position.y>6.6||p.scale.z<.55)continue;const g=p.geometry.attributes.position;let top=null;for(let i=0;i<g.count;i++){v.fromBufferAttribute(g,i);if(v.z<.1||v.z>.75)continue;v.applyMatrix4(p.matrixWorld);if(!top||v.y>top.y)top=v.clone()}if(top)boughs.push(top.toArray())}}
  batch(template)
- for(const part of template.children){
+ // Planted in patches along the slope so whole patches outside the view cost nothing.
+ const patches=new Map();trees.forEach((s,i)=>{s[4]=i*1.3;s[5]=boughs;const k=trees.length>40?Math.floor(s[0]/40)+','+Math.floor(s[1]/30):0;patches.get(k)?.push(s)||patches.set(k,[s])})
+ for(const sites of patches.values())for(const part of template.children){
   const group=new T.InstancedMesh(part.geometry,part.material,sites.length)
-  sites.forEach(([x,z,h],i)=>{
+  sites.forEach(([x,z,h,,turn],i)=>{
    const o=new T.Object3D()
    o.position.set(x,height(x,z)-.35,z)
-   o.rotation.y=i*1.3
+   o.rotation.y=turn
    o.scale.setScalar(h/9)
    o.updateMatrix()
    group.setMatrixAt(i,o.matrix)

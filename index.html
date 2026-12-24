@@ -11,14 +11,14 @@ canvas{display:block;touch-action:none}header,footer,#hint{position:absolute;poi
 #runs button{position:static;display:flex;align-items:center;gap:9px;padding:8px 13px 8px 9px;font-size:13px;text-align:left}
 #runs i{font-style:normal;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#ffffff26;font-size:11px;font-weight:700}
 #runs em{margin-left:auto;font-style:normal;opacity:.75;font-size:12px}
-#runs button[data-open=false]{opacity:.62}
+#runs button[hidden],#tools button[hidden]{display:none!important}#runs button[data-open=false]{opacity:.62}
 #runs button[aria-pressed=true]{background:#f4faff;color:#142f43}#runs button[aria-pressed=true] i{background:#142f4322}
 #toast{position:absolute;top:19%;left:50%;transform:translate(-50%,-14px);opacity:0;transition:.35s;pointer-events:none;background:#fffffff0;color:#143145;font-weight:600;font-size:17px;padding:14px 24px;border-radius:30px;box-shadow:0 6px 30px #1d3b5555;max-width:80vw;text-align:center}#toast.on{opacity:1;transform:translate(-50%,0)}
 @media(max-width:680px){#runs{top:108px;right:10px}#runs button{font-size:11px;padding:6px 9px}}
 #tools{position:absolute;right:30px;bottom:30px;display:flex;flex-direction:column;gap:6px}#tools[hidden]{display:none}
 #tools button{position:static;display:flex;align-items:center;gap:9px;padding:9px 15px 9px 9px;font-size:13px}
 #tools i{font-style:normal;width:22px;height:22px;line-height:22px;text-align:center;border-radius:6px;background:#ffffff26;font-size:11px;font-weight:700}
-@media(max-width:1000px){#tools{bottom:90px}}
+@media(max-width:1000px){#tools{bottom:90px}}@media(max-height:800px){html:not(.touch) #tools{display:grid;grid-template-columns:auto auto}html:not(.touch) #tools[hidden]{display:none}html:not(.touch) #runs{gap:3px}html:not(.touch) #runs button{padding:5px 12px 5px 8px}}
 @media(max-width:680px){#tools{right:10px;bottom:84px}#tools button{padding:7px 10px 7px 7px;font-size:11px}}
 html,body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:linear-gradient(#6f93b4,#dfeaf5);font:22px Georgia;text-shadow:0 2px 8px #23456366;z-index:9}
@@ -48,7 +48,7 @@ const s=document.createElement('script');s.src=touch?'game.lite.js':'game.js';s.
 <div id="loading">Waking up the valley…</div>
 <header><small>❄　 FROSTPINE VALLEY</small><h1>Snow meadow</h1></header>
 <button>↗　Tubing hill</button><div id="hint" hidden></div>
-<button id="menu" aria-expanded="false">☰ Hills</button><div id="stick" hidden><i></i></div>
-<div id="picker" role="group" aria-label="Choose your explorer"><button data-id="girl">Girl</button><button data-id="boy">Boy</button></div><div id="runs" role="group" aria-label="Tubing hills"></div><div id="tools" role="group" aria-label="Snow play"></div><div id="toast" role="status"></div><footer><b>W A S D</b> Move<span>│</span><b>Drag</b> Look<span>│</span><b>Shift</b> Run<span>│</span><b>1 2 3</b> Hills<span>│</span><b>R</b> Return</footer>
+<button id="menu" aria-expanded="false">☰ Places</button><div id="stick" hidden><i></i></div>
+<div id="picker" role="group" aria-label="Choose your explorer"><button data-id="girl">Girl</button><button data-id="boy">Boy</button></div><div id="runs" role="group" aria-label="Tubing hills"></div><div id="tools" role="group" aria-label="Snow play"></div><div id="toast" role="status"></div><footer><b>W A S D</b> Move<span>│</span><b>Drag</b> Look<span>│</span><b>Shift</b> Run<span>│</span><b>F</b> Camera<span>│</span><b>1 – 5</b> Places<span>│</span><b>R</b> Return</footer>
 
 

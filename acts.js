@@ -10,7 +10,7 @@ function base(){
  return p
 }
 // "thigh" sets both sides, mirrored; "thighL" sets one. Values add to the standing pose.
-function pose(changes,extra={}){
+export function pose(changes,extra={}){
  const p=base();for(const [name,v] of Object.entries(changes)){const add=(k,s)=>{p[k][0]+=v[0];p[k][1]+=(v[1]||0)*s;p[k][2]+=(v[2]||0)*s};if(p[name])add(name,1);else for(const [k,s] of SIDES)add(name+k,s)}
  p.pos=[0,-.004,0];p.free=[0];p.lie=[0];for(const k in extra)p[k]=[].concat(extra[k]);return p
 }
@@ -24,10 +24,10 @@ export function track(keys){
  return t=>{t=clamp(t,x[0],x[n-1]);let i=0;while(i<n-2&&t>x[i+1])i++;const h=x[i+1]-x[i],u=(t-x[i])/h,a=u*u*(3-2*u),b=u*(1-u)*(1-u),c=-u*u*(1-u)
   for(const name of names)curves[name].forEach(({y,m},k)=>out[name][k]=y[i]+(y[i+1]-y[i])*a+h*(m[i]*b+m[i+1]*c));return out}
 }
-const vec=(...keys)=>{const f=track(keys.map(([t,...v])=>[t,{v}]));return t=>f(t).v}
+export const vec=(...keys)=>{const f=track(keys.map(([t,...v])=>[t,{v}]));return t=>f(t).v}
 
 const stand=pose({}),squat=pose({hips:[24],spine:[16],chest:[8],neck:[-6],head:[-14],thigh:[-78,0,9],shin:[112],foot:[-34],upperarm:[-20],forearm:[-30]},{pos:[0,-.30,-.10]})
-const flat=(arm,leg,more={})=>pose({hips:[-90],spine:[1],chest:[2],neck:[-2],head:[5],thigh:[3,0,leg],shin:[4],foot:[24,6,0],upperarm:[4,0,arm],forearm:[9,0,4],...more},{pos:[0,-.622,-.42],free:1,lie:1})
+export const flat=(arm,leg,more={})=>pose({hips:[-90],spine:[1],chest:[2],neck:[-2],head:[5],thigh:[3,0,leg],shin:[4],foot:[24,6,0],upperarm:[4,0,arm],forearm:[9,0,4],...more},{pos:[0,-.622,-.42],free:1,lie:1})
 const sitting=pose({hips:[-22],spine:[18],chest:[10],neck:[4],head:[2],thigh:[-112,0,6],shin:[112],foot:[20],upperarm:[34,0,10],forearm:[4]},{pos:[0,-.545,-.33],free:.35})
 export const ANGEL={sweepFrom:3.75,sweep:1.3,count:4}
 ANGEL.sweepTo=ANGEL.sweepFrom+ANGEL.sweep*ANGEL.count;ANGEL.end=ANGEL.sweepTo+4.3

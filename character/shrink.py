@@ -1,4 +1,4 @@
-"""Compresses the models for download: assets/*.glb becomes assets/*.glb.gz. Run after build.py or bunny.py."""
+"""Compresses the models for download: assets/*.glb becomes assets/*.glb.gz. Run after build.py, bunny.py or deer.py."""
 import json,struct,gzip,os,io,numpy as np
 A=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets')
 # Vertex data is rounded well below what can be seen, so it compresses; nothing is removed.
@@ -21,5 +21,5 @@ def glb(name):
         if 'min' in a: a['min']=x.reshape(-1,c).min(0).tolist(); a['max']=x.reshape(-1,c).max(0).tolist()
     t=json.dumps(j,separators=(',',':')).encode(); t+=b' '*(-len(t)%4); out=struct.pack('<III',0x46546C67,2,28+len(t)+len(d))+struct.pack('<II',len(t),0x4E4F534A)+t+struct.pack('<II',len(d),0x4E4942)+bytes(d)
     return gzip.compress(out,9,mtime=0)
-for n in('child','bunny'):
+for n in('child','bunny','deer','elk','moose','fox','squirrel'):
     z=glb(n+'.glb'); open(os.path.join(A,n+'.glb.gz'),'wb').write(z); print(n,len(z))

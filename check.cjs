@@ -97,6 +97,68 @@ const parts={
   assert.ok(r.closest>1.2,'nobody can catch the bunny '+JSON.stringify(r));assert.equal(r.wet,0,'it keeps to open snow');assert.ok(r.moved>20)
   return 'closest approach '+r.closest.toFixed(2)+' m in 80 s of chasing'
  },
+ async trails(page){
+  await page.evaluate(()=>quiet());const area=()=>page.evaluate(()=>frostpine.runs.current),crossed=async n=>{for(let i=0;i<60&&await area()!==n;i++)await page.waitForTimeout(50);assert.equal(await area(),n,'the path leads to area '+n);for(let i=0;i<200&&await page.evaluate(()=>!!frostpine.get().between);i++)await page.waitForTimeout(50);await page.evaluate(()=>{step();step()})}
+  // The sign in the valley, then each branch of the forest path, on foot all the way.
+  assert.ok(await page.evaluate(()=>stroll([frostpine.TRAILS[0][1].at])),'reaches the trail from the start');await crossed(3)
+  for(const branch of [0,1]){
+   const seen=await page.evaluate(b=>{const g=frostpine,end=g.TRAILS[3][b+1].at,s=g.get(),leg=[...(b?[...g.PATHS[1]].reverse():g.PATHS[0]).filter(p=>b?p[1]>s.z+1:p[1]<s.z-1),...g.PATHS[b+1].filter(p=>p[1]>end[1]+2)];const met=new Set(),ok=stroll([...leg.filter((_,i)=>i%9===8),end],()=>g.wild.subjects().forEach(a=>Math.hypot(a.x-g.get().x,a.z-g.get().z)<30&&met.add(a.key)));return {ok,met:[...met],missed:window.missed}},branch)
+   assert.ok(seen.ok,'the forest path can be walked '+JSON.stringify(seen));assert.ok(seen.met.length>=2,'animals live along it '+seen.met);await crossed(branch+1)
+   const locked=await page.evaluate(()=>{const g=frostpine,s=g.runs.run.start;g.arrive({to:g.runs.current,arrive:[s[0],s[1]+.6,0],say:''});step();step();onkeydown({code:'KeyE'});step();step();return {ride:g.get().ride,open:g.runs.unlocked(g.runs.current)}});assert.deepEqual(locked,{ride:false,open:false},'a locked hill can be visited but not ridden')
+   await page.evaluate(()=>{const g=frostpine,t=g.TRAILS[3][g.runs.current];g.arrive({...t,to:g.runs.current});step()});assert.ok(await page.evaluate(()=>stroll([frostpine.TRAILS[frostpine.runs.current][0].at])),'and back');await crossed(3)
+  }
+ },
+ async secret(page){
+  const r=await page.evaluate(()=>{quiet();const g=frostpine,out={};onkeydown({code:'Digit6'});step();out.hidden=g.runs.current===0&&[...document.querySelectorAll('#runs button')].at(-1).hidden;g.arrive(g.TRAILS[0][1]);step();stroll([...g.PATHS[0].filter((p,i)=>p[1]<84&&p[1]>20&&i%9===8)])
+   const d=g.wild.moose.data;let near=99,waited=0,i=0,told=false;const walk=n=>stroll(()=>[d.x,d.z],()=>{const p=g.get(),l=Math.hypot(p.x-d.x,p.z-d.z);near=Math.min(near,l);told||=document.body.textContent.includes('want you to follow')},n)
+   walk(60);const a=[d.x,d.z];for(let k=0;k<700;k++){now-=50-1000/30;step()}const b=[d.x,d.z];for(let k=0;k<200;k++){now-=50-1000/30;step()}out.waits=Math.hypot(d.x-b[0],d.z-b[1])<.5;out.a=a;out.b=b;out.waitState=d.state
+   walk(2600);out.near=near;out.told=told;out.end=[g.get().x-1700,g.get().z,d.x-1700,d.z,d.guide?.i];out.leaving=!!g.get().between;return out})
+  assert.ok(r.hidden,'nothing gives it away '+JSON.stringify(r));assert.ok(r.told&&r.waits&&r.near>.6,'the moose leads and waits '+JSON.stringify(r));assert.ok(r.leaving,'following the moose finds the way '+JSON.stringify(r))
+  for(let i=0;i<200&&await page.evaluate(()=>frostpine.runs.current!==5||!!frostpine.get().between);i++)await page.waitForTimeout(50)
+  assert.deepEqual(await page.evaluate(()=>{step();return [frostpine.runs.current,frostpine.runs.unlocked(5),frostpine.runs.unlocked(1)]}),[5,true,false],'discovered, and open at once')
+  await page.reload();await page.waitForFunction('window.frostpine');await page.evaluate(()=>frostpine.ready);assert.ok(await page.evaluate(()=>{quiet();step();onkeydown({code:'Digit6'});step();return frostpine.runs.current===5}),'remembered, with its own key')
+ },
+ async mountain(page){
+  const r=await page.evaluate(()=>{quiet();const g=frostpine;step();g.runs.discover();g.visit(5);onkeydown({code:'Space'});step();let n=0,far=0,air=0,bad=0;const R=g.RUNS[5];connected=true
+   while(g.get().ride&&n++<7000){const s=g.get(),v=Math.hypot(s.vx,s.vz),z=s.z+4+v*.45,tx=R.cx(z)-s.x,tz=z-s.z,c=(s.vx*tz-s.vz*tx)/(v*Math.hypot(tx,tz)+1e-6);pad.axes[0]=-Math.max(-1,Math.min(1,-c*3));far=Math.max(far,Math.abs(s.x-R.cx(s.z)));if(g.sled.air)air++;if(!Number.isFinite(s.x+s.z))bad++;step()}
+   const T=g.RUNS[2];return {done:!g.get().ride,seconds:n*.05,far,air:air*.05,bad,ratio:(R.finish-R.start[1])/(T.finish-T.start[1]),rides:g.runs.rides()[5]}})
+  assert.ok(r.done&&!r.bad&&r.far<9&&r.rides===1,JSON.stringify(r));assert.ok(r.ratio>=2&&r.seconds>95,'two to three times Thunder Peak '+JSON.stringify(r));return r.seconds.toFixed(0)+' s ride, '+r.ratio.toFixed(1)+' times as long as Thunder Peak'
+ },
+ async animals(page){
+  const r=await page.evaluate(async()=>{quiet();const g=frostpine,out={};await g.wild.ready;for(const to of [0,3]){g.arrive({...g.TRAILS[to?0:3][to?1:0]});step()
+    for(const name of ['buck','doe','elk','moose','fox','red']){const b=g.wild[name],d=b.data;if(!d.present)continue;let near=99,high=0,bad=0,far=0,x0=d.x,z0=d.z;const s=g.get();stroll(()=>[d.x,d.z],()=>{const p=g.get(),up=b.wrap.position.y-g.runs.height(p.x,p.z),l=Math.hypot(p.x-d.x,p.z-d.z);if(l<near&&up<1){near=l;high=up};if(!Number.isFinite(d.x+d.z))bad++;far=Math.max(far,Math.hypot(d.x-x0,d.z-z0))},500);out[to+name]={kind:d.kind,near:+near.toFixed(2),high:+high.toFixed(2),far:+far.toFixed(1),bad}}}return out})
+  const all=Object.values(r);assert.ok(all.length>=5,'animals are out '+JSON.stringify(r));for(const a of all){assert.equal(a.bad,0);assert.ok(a.near>.45,'nobody walks through an animal '+JSON.stringify(r))}
+  return Object.entries(r).map(([k,a])=>k+' '+a.near).join(', ')
+ },
+ async birds(page){
+  const r=await page.evaluate(()=>{quiet();const g=frostpine,f=g.flight,out={};g.arrive({...g.TRAILS[0][1]});step();const run=(n,h)=>{for(let i=0;i<n;i++){h?.();now-=50-1000/30;step()}}
+   out.out=f.all.filter(b=>b.state!=='away').length;const flew=new Set();run(1500,()=>f.all.forEach(b=>b.state==='fly'&&flew.add(b)));out.flew=flew.size;out.low=Math.min(...f.all.filter(b=>b.state==='perch').map(b=>b.p.y-g.runs.height(b.p.x,b.p.z)))
+   out.owl=f.owl.state;const q=f.owl.p.clone();g.arrive({to:3,arrive:[q.x+1.5,q.z+1.5,0],say:''});let left=false;run(60,()=>left||=f.owl.state==='fly');out.left=left||f.owl.p.distanceTo(q)>4
+   f.pass();run(3);out.flock=f.flock.filter(b=>b.state==='pass').length;run(500);out.gone=f.flock.every(b=>b.state==='away');return out})
+  assert.ok(r.out>=3&&r.flew>=3,'birds flit about '+JSON.stringify(r));assert.ok(r.low>-.05,'none sink into the snow');assert.equal(r.owl,'perch');assert.ok(r.left,'the owl keeps its distance');assert.ok(r.flock>=4&&r.gone,'a flock passes over '+JSON.stringify(r))
+ },
+ async photos(page){
+  const look=()=>page.evaluate(()=>{const g=frostpine,d=g.wild.buck.data;let best=null;for(let a=0;a<6.28&&!best;a+=.3){const x=d.x+Math.sin(a)*8,z=d.z+Math.cos(a)*8;g.arrive({to:0,arrive:[x,z,Math.atan2(x-d.x,z-d.z)],say:''});g.keys().KeyF=1;for(let i=0;i<25;i++)step();if(g.album.subject?.key==='deer'||g.album.subject?.key===d.kind)best=g.album.subject.name}return best})
+  assert.ok(await look(),'looking closely finds the deer');const shoot=async()=>{const n=await page.evaluate(()=>frostpine.album.list.length);await page.evaluate(()=>{onkeydown({code:'Space',preventDefault(){}});step();onkeyup({code:'Space'});step()});await page.waitForFunction(n=>frostpine.album.list.length>n,n,{polling:60});await page.waitForTimeout(750)}
+  await shoot();await page.evaluate(()=>step());await shoot();const first=await page.evaluate(()=>{const p=frostpine.album.list[0];return {name:p.name,key:p.key,size:p.blob.size,type:p.blob.type}});assert.ok(first.key&&first.size>8000&&first.type==='image/jpeg',JSON.stringify(first))
+  await page.waitForTimeout(300);await page.reload();await page.waitForFunction('window.frostpine');await page.evaluate(()=>frostpine.ready);await page.evaluate(()=>frostpine.album.ready);assert.equal(await page.evaluate(()=>frostpine.album.list.length),2,'photos are kept')
+  await page.evaluate(()=>{step();onkeydown({code:'KeyV'});step()});assert.equal(await page.locator('#prints img').count(),2);assert.ok(await page.locator('#seen .got').count()>=1,'the animal is ticked off')
+  const wipe=page.locator('#prints button',{hasText:/Delete|Really/}).first();await wipe.click();assert.equal(await page.locator('#prints img').count(),2,'deleting asks first');await wipe.click();await page.waitForFunction(()=>document.querySelectorAll('#prints img').length===1,null,{polling:60})
+  return Math.round(first.size/1024)+' KB photo of '+first.name
+ },
+ async cabin(page){
+  await page.evaluate(()=>quiet());const area=()=>page.evaluate(()=>frostpine.runs.current),until=async n=>{for(let i=0;i<120&&await area()!==n;i++)await page.waitForTimeout(50);assert.equal(await area(),n);for(let i=0;i<200&&await page.evaluate(()=>!!frostpine.get().between);i++)await page.waitForTimeout(50);await page.evaluate(()=>{step();step()})}
+  assert.ok(await page.evaluate(()=>{frostpine.arrive({to:0,arrive:[-10,-9.2,0],say:''});return stroll([[-10,-11.75]])}),'walks up to the door');await until(4)
+  const r=await page.evaluate(()=>{const g=frostpine,d=g.den(),out={steps:[]},run=(n,f)=>{for(let i=0;i<n;i++){now-=50-1000/30;step();if(f?.())return true}return false},E=()=>onkeydown({code:'KeyE'}),up=()=>{g.keys().KeyW=1;run(10);g.keys().KeyW=0;return run(90,()=>!d.state.seat)}
+   out.packOff=!!g.rig().pack.off
+   out.toKitchen=stroll([[2200.2,.6],[2202.9,.5],[2203.3,.1]]);out.at=[g.get().x,g.get().z,g.runs.current];for(let i=0;i<4;i++){out.steps.push(d.hint(g.get().x,g.get().z));E();run(3);run(260,()=>!d.state.doing)}out.made=d.state.holding
+   out.toFire=stroll([[2200.4,.4],[2199.1,-.45]]);out.chair=d.hint(g.get().x,g.get().z);if(!d.state.holding||out.chair)E();run(4);run(90,()=>!d.state.holding||d.hint(g.get().x,g.get().z));for(let i=0;i<4&&d.state.holding;i++){E();run(4);run(110,()=>!d.state.holding||d.hint(g.get().x,g.get().z))}out.cups=d.state.cups
+   if(!d.state.seat){E();run(60)}out.sat=d.state.seat;out.up=up();const spot=g.get();out.clear=!d.solid(spot.x,spot.z)
+   out.log=stroll([[2200,-.9],[2200,-2.1]]);E();run(120,()=>!d.state.doing);out.burning=d.state.burning
+   out.toBed=stroll([[2200,.2],[2197.4,.2],[2197.15,-1.7]]);E();run(80);out.bed=d.state.seat;out.lying=g.rig().rig?1:0;out.risen=up();onkeydown({code:'KeyG'});run(3);out.noAngel=!g.play.act;out.toDoor=stroll([[2198,.6],[2200,1.8],[2200,3.2]]);return out})
+  assert.deepEqual(r.steps,['warm some milk','stir in the cocoa','pour it into your mug','add marshmallows'],JSON.stringify(r));assert.ok(r.toKitchen&&r.made,JSON.stringify(r));assert.equal(r.cups,1,'hot chocolate drunk to the last sip '+JSON.stringify(r));assert.equal(r.sat,'sit',JSON.stringify(r));assert.ok(r.up&&r.clear&&r.burning&&r.risen&&r.noAngel&&r.packOff,JSON.stringify(r));assert.equal(r.bed,'bed',JSON.stringify(r))
+  await until(0);assert.equal(await page.evaluate(()=>!!frostpine.rig().pack.off),false,'the backpack goes back on')
+ },
  async phone(page){
   assert.equal(await page.evaluate(()=>document.documentElement.className),'touch','a phone is recognised')
   assert.ok(await page.evaluate(()=>[...document.scripts].at(-1).src.endsWith('game.lite.js')),'and gets the light bundle')
@@ -125,13 +187,17 @@ const phone={viewport:{width:390,height:664},isMobile:true,hasTouch:true,deviceS
     window.now=performance.now()
     window.pad={mapping:'standard',buttons:Array.from({length:17},()=>({pressed:false})),axes:[0,0,0,0]}
     navigator.getGamepads=()=>window.connected?[pad]:[]
-    window.requestAnimationFrame=cb=>window.nextFrame=cb
+    let queue=[];window.requestAnimationFrame=cb=>queue.push(cb);window.nextFrame=t=>{const q=queue;queue=[];for(const f of q)f(t)}
     window.step=(button=-1)=>{
      pad.buttons.forEach((b,i)=>b.pressed=i===button)
      window.now=(window.now||performance.now())+50
      nextFrame(window.now)
      return document.querySelector('h1').textContent
     }
+    // Walk to each point in turn with the stick, easing sideways when something is in the way.
+    window.stroll=(points,each,limit=0)=>{connected=true;const chase=typeof points==='function',list=chase?[0]:points;let ok=true;const g=frostpine,start=g.runs.current
+     for(const q of list){let stuck=0,side=0,sign=1,done=false,s=g.get(),best=1e9;for(let i=0;i<(limit||1500);i++){const [tx,tz]=chase?points():q;s=g.get();const l=Math.hypot(tx-s.x,tz-s.z);if(!chase&&l<.35||g.runs.current!==start||s.between){done=true;break}if(l<best-.05){best=l;stuck=0}else if(++stuck>18){side=22;stuck=0;sign=-sign;best=l+.6}let a=Math.atan2(-(tx-s.x),-(tz-s.z))-s.yaw;if(side>0){side--;a+=1.25*sign}const k=l<1&&!chase?.55:1;pad.axes=[-Math.sin(a)*k,-Math.cos(a)*k,0,0];now-=50-1000/30;step(chase?7:-1);each?.()}ok&&=done||chase;if(!done&&!chase)(window.missed??=[]).push([q,s.x,s.z,s.climb,s.stuck])}
+     pad.axes=[0,0,0,0];return ok}
     // Advance the same simulation without paying for thousands of GPU draws.
     window.quiet=()=>{for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])WebGL2RenderingContext.prototype[n]=()=>{}}
    })
