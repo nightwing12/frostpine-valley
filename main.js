@@ -59,23 +59,13 @@ peaks.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));peak
 const iceMap=scan('Ice003_2K-JPG_Color',3,true)
 const iceMaterial=new T.MeshStandardMaterial({map:iceMap,color:0x91c7e6,normalMap:scan('Ice003_2K-JPG_NormalGL',3),normalScale:new T.Vector2(.32,.32),roughnessMap:scan('Ice003_2K-JPG_Roughness',3),roughness:.48})
 let lake=mesh(new T.CircleGeometry(1,100).rotateX(-PI/2),iceMaterial,-9,-.055,0);lake.scale.set(9,1,10);lake.castShadow=false
-function fir(){return texture(1024,c=>{
-function line(x,y,X,Y,w,color){c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()}
-c.lineCap='round';line(512,40,512,1024,13,'#362d29')
-for(let i=0;i<340;i++){
-let y=950-i*2.7,s=(rand()<.5?1:-1),len=(.15+rand()*.85)*(38+y*.19),dy=len*(.16+rand()*.45)
-let light=rand(),shade=light>.68?'#f4f8ff':light>.33?'#c5d5e3':'#93aabe'
-line(512,y,512+s*len,y+dy,5,'#203737')
-for(let j=0;j<len;j+=2){
-let x=512+s*j,Y=y+dy*sin(j/len*1.6),l=(len-j)*.24+9
-for(let k=0;k<6;k++)line(x,Y,x+s*rand()*l,Y+l*(rand()*1.35-.48),2,rand()<.6?'#162e30':'#345054')
-if(rand()<.8)line(x,Y-4,x+s*l*.47,Y-rand()*l*.42-4,3+rand()*l*.28,shade)
-}
-}
-})}
+// Painted once by textures.cjs. Each picture used up part of the random sequence, so it is
+// skipped ahead by the same amount and every tree keeps its place.
+const FIR_SEEDS=[1777126899,1914341042,750695071,1349652873]
+function fir(i){seed=FIR_SEEDS[i];const t=loader.load(MATERIALS['fir'+i],()=>r.shadowMap.needsUpdate=true);t.colorSpace=T.SRGBColorSpace;return t}
 let trees=[],firArt=[]
 for(let i=0;i<4;i++){
-let map=fir(),m=new T.MeshBasicMaterial({map,alphaTest:.42,side:T.DoubleSide});firArt.push([map,m])
+let map=fir(i),m=new T.MeshBasicMaterial({map,alphaTest:.42,side:T.DoubleSide});firArt.push([map,m])
 let batch=new T.InstancedMesh(new T.PlaneGeometry(),m,400),obj=new T.Object3D()
 batch.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.45,side:T.DoubleSide});batch.castShadow=true;scene.add(batch)
 map.repeat.x=.56;map.offset.x=.22;let count=0
@@ -358,15 +348,19 @@ field.flush();shade(shadeAt.set(x,floor+.55,z));r.render(scene,cam);requestAnima
 }
 show()
 if(touch)toast('Left thumb moves. Push further to run. Right thumb looks around.')
-// Compile everything that appears later (snowballs, carrot, coal, the loose backpack) behind the loading screen.
-pose.state.ready.then(()=>{const done=play.warm();r.compile(scene,cam);setTimeout(()=>{done();document.querySelector('#loading')?.remove()},250)})
-requestAnimationFrame(frame)
+// Ask for every shader at once, before the first frame, so the browser can compile them side by side.
+// This includes things that appear later (snowballs, carrot, coal, the loose backpack).
+const started=Promise.allSettled([pose.state.ready,bunny.ready]).then(async()=>{
+ const done=play.warm();cam.updateMatrixWorld()
+ try{await r.compileAsync(scene,cam)}catch(e){console.warn(e)}
+ requestAnimationFrame(frame);setTimeout(()=>{done();document.querySelector('#loading')?.remove()},250)
+})
 
 
 
 const tour=new URLSearchParams(location.search).has('tour')
 // A repeating live demonstration of the real game. Any input takes over.
-if(tour)pose.state.ready.then(()=>{
+if(tour)started.then(()=>{
  const panel=document.createElement('button')
  panel.style.cssText='top:auto;bottom:84px;right:auto;left:30px;background:#102432e6'
  document.body.append(panel);runs.demo=true
@@ -412,5 +406,5 @@ if(tour)pose.state.ready.then(()=>{
 })
 
 // Read-only hooks for the automated checks, plus direct placement when ?debug is present.
-window.frostpine={field,play,bunny,meadow,runs,RUNS,sled,visit,ready:pose.state.ready,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
+window.frostpine={field,play,bunny,meadow,runs,RUNS,sled,visit,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
  ...(new URLSearchParams(location.search).has('debug')?{place(nx,nz,ny=0,np=-.18){reset();x=nx;z=nz;yaw=ny;pitch=np;eye=height(x,z)+1.19},look(ny,np=pitch){yaw=ny;pitch=np},cam,zoom(v){zoom=v}}:{})}

@@ -18,19 +18,20 @@ export function rabbit(scene,{ground,open,mark,spray,shade,sun,layer=3}){
   wrap.visible=true;done()
  },fail))
  // Shell fur: each layer keeps only the strands still growing at that height.
+ // The height is a uniform so every layer shares one compiled shader.
  function coat(h){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,envMapIntensity:.9})
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,uniforms)
-   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest;varying float vFur;uniform vec3 uWind;').replace('#include <color_vertex>','vColor=color;vRest=position;vFur=color.a;').replace('#include <begin_vertex>',`vec3 transformed=position;{float L=color.a*.03,h=${h.toFixed(4)};vec3 comb=vec3(0.,-.42,-.80);comb-=normal*dot(comb,normal);transformed+=normal*L*h*(1.-.30*h)+comb*L*h*h*.78+uWind*L*h*h;}`)
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,uniforms,{uLayer:{value:h}})
+   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest;varying float vFur;uniform vec3 uWind;uniform float uLayer;').replace('#include <color_vertex>','vColor=color;vRest=position;vFur=color.a;').replace('#include <begin_vertex>',`vec3 transformed=position;{float L=color.a*.03,h=uLayer;vec3 comb=vec3(0.,-.42,-.80);comb-=normal*dot(comb,normal);transformed+=normal*L*h*(1.-.30*h)+comb*L*h*h*.78+uWind*L*h*h;}`)
    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-    varying vec3 vRest;varying float vFur;
+    varying vec3 vRest;varying float vFur;uniform float uLayer;
     float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
     float strands(vec3 p,float h){vec3 i=floor(p),f=fract(p);float best=0.;for(int a=0;a<2;a++)for(int b=0;b<2;b++)for(int c=0;c<2;c++){vec3 o=vec3(a,b,c)-step(f,vec3(.5));vec3 k=i+o;vec3 j=vec3(h31(k),h31(k+17.),h31(k+41.));float len=.45+.55*h31(k+7.);float d=length(f-o-.2-.6*j);best=max(best,(1.-smoothstep(0.,mix(.62,.20,h/len),d))*step(h,len));}return best;}
     float soft(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
-    .replace('#include <color_fragment>',`{float h=${h.toFixed(4)};${h?'if(vFur<.05||strands(vRest*560.,h)<.32)discard;':''}
+    .replace('#include <color_fragment>',`{float h=uLayer;if(h>0.&&(vFur<.05||strands(vRest*560.,h)<.32))discard;
      float fleck=soft(vRest*300.),patchy=soft(vRest*70.);vec3 tip=mix(vColor.rgb*.62,vColor.rgb*1.35,smoothstep(.25,.75,fleck));tip=mix(tip,vColor.rgb*.42,smoothstep(.86,1.,h)*step(.55,fleck)*.6);
      diffuseColor.rgb*=mix(vColor.rgb,tip,clamp(vFur*2.,0.,1.)*.85)*(.86+.28*patchy)*mix(vFur>.05?.42:1.,1.08,pow(h,.7));}`)
-  };m.customProgramCacheKey=()=>'fur'+h;return m
+  };m.customProgramCacheKey=()=>'fur';return m
  }
  function go(x,z,speed,state){b.tx=x;b.tz=z;b.goal=speed;b.state=state;b.clock=0}
  function pick(px,pz){
