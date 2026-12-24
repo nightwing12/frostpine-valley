@@ -163,8 +163,8 @@ const parts={
   assert.equal(await page.evaluate(()=>document.documentElement.className),'touch','a phone is recognised')
   assert.ok(await page.evaluate(()=>[...document.scripts].at(-1).src.endsWith('game.lite.js')),'and gets the light bundle')
   assert.equal(await page.evaluate(()=>frostpine.state.model),'rigged')
-  const touch=await page.context().newCDPSession(page),send=async(type,...p)=>{await touch.send('Input.dispatchTouchEvent',{type,touchPoints:p.map(([x,y,id])=>({x,y,id}))});await page.waitForTimeout(80)},steps=n=>page.evaluate(n=>{for(let i=0;i<n;i++)step();return frostpine.get()},n)
-  await page.evaluate(()=>{step();quiet()});const a=await steps(1)
+  const touch=await page.context().newCDPSession(page),send=async(type,...p)=>{const n=await page.evaluate(()=>window.felt);await touch.send('Input.dispatchTouchEvent',{type,touchPoints:p.map(([x,y,id])=>({x,y,id}))});await page.waitForFunction(n=>window.felt>n,n,{polling:20});await page.waitForTimeout(80)},steps=n=>page.evaluate(n=>{for(let i=0;i<n;i++)step();return frostpine.get()},n)
+  await page.evaluate(()=>{window.felt=0;for(const k of ['pointerdown','pointermove','pointerup'])addEventListener(k,()=>felt++,true);step();quiet()});const a=await steps(1) // a busy computer delivers touches late
   await send('touchStart',[90,560,1]);await send('touchMove',[90,520,1]);const walk=await steps(30);assert.ok(Math.hypot(walk.vx,walk.vz)>.8&&Math.hypot(walk.vx,walk.vz)<1.8,'thumb walks '+JSON.stringify(walk));assert.ok(walk.z<a.z-.8)
   await send('touchMove',[90,460,1]);const run=await steps(30);assert.ok(Math.hypot(run.vx,run.vz)>2.5,'pushing further runs '+JSON.stringify(run))
   await send('touchStart',[90,460,1],[300,300,2]);await send('touchMove',[90,460,1],[240,300,2]);assert.ok(Math.abs((await steps(2)).yaw-run.yaw)>.2,'second thumb looks around');await send('touchEnd')

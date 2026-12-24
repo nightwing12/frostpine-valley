@@ -9,7 +9,7 @@ export const SPACE={notice:7.5,flee:4.2,safe:8.5}
 export function rabbit(scene,{ground,open,mark,spray,shade,sun,layer=3,size=1,hare=false,seed:start=9}){
  const wrap=new T.Group();wrap.visible=false;wrap.scale.setScalar(size);wrap.userData.explorer=true;scene.add(wrap)
  const sunny=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:shade,color:0x2b3f5c,transparent:true,opacity:.62,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));sunny.visible=false;sunny.renderOrder=1;scene.add(sunny);sunny.userData.explorer=true
- const LAYERS=LITE?12:22,wind={value:new T.Vector3()},look={wind,snow:hare?.94:0},b={x:-1,z:8.5,angle:1,state:'sit',clock:0,until:3,tx:0,tz:0,speed:0,phase:0,startled:0,weights:{sit:1,alert:0,groom:0,hop:0},closest:99,home:[0,0]}
+ const LAYERS=LITE?12:22,wind={value:new T.Vector3()},look=hare?{wind,snow:.97,length:.019,strands:820,sleek:.6}:{wind},b={x:-1,z:8.5,angle:1,state:'sit',clock:0,until:3,tx:0,tz:0,speed:0,phase:0,startled:0,weights:{sit:1,alert:0,groom:0,hop:0},closest:99,home:[0,0]}
  let mixer,actions={},head,seed=start;const rand=()=>(seed=seed*16807%2147483647)/2147483647
  const ready=new Promise((done,fail)=>unpack(bytes).then(g=>{
   const model=g.scene;wrap.add(model);mixer=new T.AnimationMixer(model);for(const c of g.animations){const a=actions[c.name]=mixer.clipAction(c);a.play();a.setEffectiveWeight(c.name==='sit'?1:0)}
