@@ -23,10 +23,12 @@ export function snowfield(renderer,scene,base){
    let v=shader.vertexShader,f=shader.fragmentShader
    v=v.replace('#include <common>','#include <common>\nvarying vec3 vSnow;'+(patch?GLSL+`
     vec4 node(ivec2 p){return texelFetch(uGround,clamp(p,ivec2(0),ivec2(int(uGrid.y),int(uGrid.w))),0);}
-    vec4 land(vec2 w){vec2 g=(w-uOrigin)*uGrid.x;ivec2 i=ivec2(floor(g));vec2 k=fract(g);return mix(mix(node(i),node(i+ivec2(1,0)),k.x),mix(node(i+ivec2(0,1)),node(i+ivec2(1,1)),k.x),k.y);}`:''))
+    vec4 land(vec2 w){vec2 g=(w-uOrigin)*uGrid.x;ivec2 i=ivec2(floor(g));vec2 k=fract(g);vec4 b=node(i+ivec2(1,0)),c=node(i+ivec2(0,1));
+     // Same two triangles per cell as the hillside mesh, or cracks open along the edge of the patch.
+     if(k.x+k.y<1.){vec4 a=node(i);return a+(b-a)*k.x+(c-a)*k.y;}vec4 d=node(i+ivec2(1,1));return d+(c-d)*(1.-k.x)+(b-d)*(1.-k.y);}`:''))
    if(patch){
     v=v.replace('#include <uv_vertex>','').replace('#include <beginnormal_vertex>',`vec2 snowXZ=position.xz+uCenter;vec4 snowL=land(snowXZ);vec3 objectNormal=normalize(vec3(snowL.y,1.,snowL.z));`)
-    v=v.replace('#include <begin_vertex>',`float rim=max(abs(position.x),abs(position.z));vec3 transformed=vec3(snowXZ.x,snowL.x+press(snowXZ)*(1.-smoothstep(${(HALF*CELL-.7).toFixed(2)},${(HALF*CELL-.08).toFixed(2)},rim)),snowXZ.y);
+    v=v.replace('#include <begin_vertex>',`float rim=max(abs(position.x),abs(position.z));vec3 transformed=vec3(snowXZ.x,snowL.x+press(snowXZ)*(1.-smoothstep(${(HALF*CELL-.85).toFixed(2)},${(HALF*CELL-.27).toFixed(2)},rim)),snowXZ.y);
      vec2 snowUV=vec2((snowXZ.x-uOrigin.x)/uGrid.z,1.-(snowXZ.y-uOrigin.y)/uGrid.z);
      vMapUv=(mapTransform*vec3(snowUV,1.)).xy;vNormalMapUv=(normalMapTransform*vec3(snowUV,1.)).xy;vRoughnessMapUv=(roughnessMapTransform*vec3(snowUV,1.)).xy;`)
    }
@@ -36,7 +38,7 @@ export function snowfield(renderer,scene,base){
      #define H(a) fract(sin(dot(a,vec2(127.1,311.7)))*43758.55)
      return mix(mix(H(i),H(i+vec2(1,0)),q.x),mix(H(i+vec2(0,1)),H(i+vec2(1,1)),q.x),q.y);}`)
    f=f.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-    ${patch?'':`{vec2 d=abs(vSnow.xz-uCenter);if(max(d.x,d.y)<${(HALF*CELL-.05).toFixed(3)})discard;}`}
+    ${patch?'':`{vec2 d=abs(vSnow.xz-uCenter);if(max(d.x,d.y)<${(HALF*CELL-.25).toFixed(3)})discard;}`}
     float snowNear=within(vSnow.xz),snowD=0.,snowO=0.;vec2 snowG=vec2(0.);
     if(snowNear>0.){float e=${CELL};snowD=press(vSnow.xz);float a=press(vSnow.xz+vec2(e,0.)),b=press(vSnow.xz-vec2(e,0.)),c=press(vSnow.xz+vec2(0.,e)),d=press(vSnow.xz-vec2(0.,e));
      snowG=vec2(a-b,c-d)/(2.*e);

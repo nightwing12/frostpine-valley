@@ -93,9 +93,9 @@ export function createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,n
  }
  // A very long hill is drawn in slices, and only the slices near the child are shown.
  function ribbon(run,group){
-  const {nx,nz,x0,data}=run.grid,c=run.cell,w=nx+1,N=w*(nz+1),normal=new Float32Array(N*3),D=run.z1-run.z0
+  const {nx,nz,x0,data}=run.grid,c=run.cell,w=nx+1,N=w*(nz+1),normal=new Float32Array(N*3)
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const k=j*w+i,a=i?1:0,b=i<nx?1:0,e=j?1:0,f=j<nz?1:0,gx=(data[k+b]-data[k-a])/((a+b)*c),gz=(data[k+f*w]-data[k-e*w])/((e+f)*c),l=1/hypot(gx,1,gz);normal[k*3]=-gx*l;normal[k*3+1]=l;normal[k*3+2]=-gz*l}
-  field.land(run.id,{geometry:{attributes:{position:{count:N,getY:i=>data[i]},normal:{getX:i=>normal[i*3],getY:i=>normal[i*3+1],getZ:i=>normal[i*3+2]}}}},run.w,D,nx,nz,x0,run.z0)
+  field.land(run.id,{geometry:{attributes:{position:{count:N,getY:i=>data[i]},normal:{getX:i=>normal[i*3],getY:i=>normal[i*3+1],getZ:i=>normal[i*3+2]}}}},nx*c,nz*c,nx,nz,x0,run.z0) // true size: run.w and D need not be whole cells
   run.parts=[];const rows=Math.round(60/c)
   for(let j0=0;j0<nz;j0+=rows){const m=min(rows,nz-j0),P=new Float32Array(w*(m+1)*3),U=new Float32Array(w*(m+1)*2),I=new Uint32Array(nx*m*6);let q=0
    for(let j=0;j<=m;j++)for(let i=0;i<=nx;i++){const k=j*w+i;P[k*3]=x0+i*c;P[k*3+1]=data[(j0+j)*w+i];P[k*3+2]=run.z0+(j0+j)*c;U[k*2]=i*c/110;U[k*2+1]=1-(j0+j)*c/110}

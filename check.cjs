@@ -121,8 +121,8 @@ const parts={
  async mountain(page){
   const r=await page.evaluate(()=>{quiet();const g=frostpine;step();g.runs.discover();g.visit(5);onkeydown({code:'Space'});step();let n=0,far=0,air=0,bad=0;const R=g.RUNS[5];connected=true
    while(g.get().ride&&n++<7000){const s=g.get(),v=Math.hypot(s.vx,s.vz),z=s.z+4+v*.45,tx=R.cx(z)-s.x,tz=z-s.z,c=(s.vx*tz-s.vz*tx)/(v*Math.hypot(tx,tz)+1e-6);pad.axes[0]=-Math.max(-1,Math.min(1,-c*3));far=Math.max(far,Math.abs(s.x-R.cx(s.z)));if(g.sled.air)air++;if(!Number.isFinite(s.x+s.z))bad++;step()}
-   const T=g.RUNS[2];return {done:!g.get().ride,seconds:n*.05,far,air:air*.05,bad,ratio:(R.finish-R.start[1])/(T.finish-T.start[1]),rides:g.runs.rides()[5]}})
-  assert.ok(r.done&&!r.bad&&r.far<9&&r.rides===1,JSON.stringify(r));assert.ok(r.ratio>=2&&r.seconds>95,'two to three times Thunder Peak '+JSON.stringify(r));return r.seconds.toFixed(0)+' s ride, '+r.ratio.toFixed(1)+' times as long as Thunder Peak'
+   const T=g.RUNS[2];return {drift:Math.abs(g.field.uniforms.uGrid.value.x*R.cell-1)*(R.z1-R.z0),done:!g.get().ride,seconds:n*.05,far,air:air*.05,bad,ratio:(R.finish-R.start[1])/(T.finish-T.start[1]),rides:g.runs.rides()[5]}})
+  assert.ok(r.drift<.001,'the snow around the tube lines up with the hillside to the very bottom '+r.drift);assert.ok(r.done&&!r.bad&&r.far<9&&r.rides===1,JSON.stringify(r));assert.ok(r.ratio>=2&&r.seconds>95,'two to three times Thunder Peak '+JSON.stringify(r));return r.seconds.toFixed(0)+' s ride, '+r.ratio.toFixed(1)+' times as long as Thunder Peak'
  },
  async animals(page){
   const r=await page.evaluate(async()=>{quiet();const g=frostpine,out={};await g.wild.ready;for(const to of [0,3]){g.arrive({...g.TRAILS[to?0:3][to?1:0]});step()
