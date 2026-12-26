@@ -76,6 +76,7 @@ export const throwTwist=track([[0,{chest:[0,0,0],spine:[0,0,0],hips:[0,0,0],head
 // Bent over the ball: low and folded for a small one, driving forward for a big one.
 export function rollPose(r,out={}){const k=clamp((r-.08)/.24,0,1),trunk=84-38*k,tilt=trunk*.44;return {hips:[tilt,0,0],spine:[trunk*.32,0,0],chest:[trunk*.24,0,0],neck:[-trunk*.14,0,0],head:[-trunk*.34,0,0],thighL:[-tilt,0,0],thighR:[-tilt,0,0],pos:[0,-.225+.145*k,-.11+.05*k]}}
 
+const LEG=/^(thigh|shin|foot|toe)/
 export function actor(rig,turn){
  const {bones,model}=rig,all=Object.values(bones),rest=bones.hips.userData.rest,clean=all.map(()=>new T.Quaternion()),cleanHips=new T.Vector3();let saved=false
  const at=(b,v)=>b.getWorldPosition(v)
@@ -88,7 +89,7 @@ export function actor(rig,turn){
  function after(){all.forEach((b,i)=>clean[i].copy(b.quaternion));cleanHips.copy(bones.hips.position);saved=true}
  const angle=v=>q.setFromEuler(e.set(v[0]*D,v[1]*D,v[2]*D,'YXZ'))
  function body(act){
-  if(act.pose&&act.w>0){for(const n in act.pose)if(bones[n])bones[n].quaternion.slerp(angle(act.pose[n]),act.w);const p=act.pose.pos;bones.hips.position.lerp(va.set(rest.x+p[0],rest.y+p[1],rest.z+p[2]),act.w)}
+  if(act.pose&&act.w>0){const legs=act.legs??1;for(const n in act.pose)if(bones[n])bones[n].quaternion.slerp(angle(act.pose[n]),act.w*(LEG.test(n)?legs:1));const p=act.pose.pos;bones.hips.position.lerp(va.set(rest.x+p[0],rest.y+p[1],rest.z+p[2]),act.w)}
   if(act.add&&act.addW>0){for(const n in act.add)if(bones[n]){const v=act.add[n];bones[n].quaternion.multiply(q2.identity().slerp(angle(v),act.addW))}const p=act.add.pos;if(p)bones.hips.position.add(va.set(...p).multiplyScalar(act.addW))}
  }
  // Two-bone arm: the elbow hangs down, out and behind; the palm is turned to the requested surface.

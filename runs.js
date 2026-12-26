@@ -4,6 +4,7 @@ import * as T from 'three'
 import {batch,forest} from './models.js'
 import {WOODS,woodsLand,plantWoods,offTrail,sign,snag} from './woods.js'
 import {CABIN,furnish} from './cabin.js'
+import {LINKS,blend,reach as apart,createLinks} from './links.js'
 const {sin,cos,PI,abs,hypot,exp,min,max,sqrt,floor}=Math,{clamp,lerp,smoothstep,damp}=T.MathUtils
 export const NEEDED=5
 const KEY='frostpine-rides',SECRET='frostpine-moose'
@@ -21,17 +22,21 @@ const bends=z=>{const u=z+672,t=clamp(u/40,0,1);return t*t*(3-2*t)*(38*sin(u*.01
 RUNS[5]={id:'moose',name:'Moose Mountain',ride:'Moose Mountain',top:'Moose Mountain summit',ox:2800,w:200,z0:-700,z1:700,cell:LITE?.9:.6,start:[2800,-672],finish:636,half:4.2,drop:345,steer:23,drag:.0072,push:.5,fog:.0042,long:true,gap:10,
  cx:z=>2800+bends(z),gorges:[[-190,-60],[300,420]],rollers:[[-560,-500],[70,150],[470,530]],arches:[-470,-20,452],
  kicks:[[-610,1.1],[-440,1.5],[-385,1.2],[-330,1.9],[-262,1.0],[-250,1.0],[-215,1.3],[10,2.2],[190,1.4],[204,1.0],[262,2.0],[436,1.2],[560,2.5]],spruces:LITE?70:135,firs:LITE?850:1700}
-export const AREAS=RUNS.slice();AREAS[3]=WOODS;AREAS[4]=CABIN
+export const AREAS=RUNS.slice();AREAS[3]=WOODS;AREAS[4]=CABIN;AREAS.forEach((a,i)=>a.index=i)
 export function createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,noise,mesh,mat,texture,surface,flake}){
  let rand=seedRandom(77),rides=RUNS.map(()=>0),current=0,found=false
  try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))rides=RUNS.map((_,i)=>max(0,s[i]|0));found=localStorage.getItem(SECRET)==='1'}catch{}
- const built=[{group:valleyGroup,trees:null}]
+ const built=[{group:valleyGroup,trees:null}],links=createLinks(scene,{firs,mat,noise})
+ // The snow's fine texture carries on unbroken from one area to the next.
+ const grain=(i,[x,z])=>i?[(x-AREAS[i].ox+AREAS[i].w/2)/110,1-(z-AREAS[i].z0)/110]:[(x+55)/110,1-(z+55)/110],shift={0:[0,0],4:[0,0]}
+ for(const l of LINKS){const a=grain(3,l.at[3]),b=grain(l.to,l.at[l.to]),wrap=v=>v-Math.round(v*24)/24;if(l.to)shift[l.to]=a.map((v,k)=>wrap(v+shift[3][k]-b[k]));else shift[3]=b.map((v,k)=>wrap(v-a[k]))}
  function seedRandom(s){return()=>(s=s*16807%2147483647)/2147483647}
  const slopeOf=(run,z)=>(run.cx(z+.5)-run.cx(z-.5))
  function progress(run,z){return clamp((z-run.start[1])/(run.finish+22-run.start[1]),0,1)}
  const wood=woodsLand(noise)
  // Analytic design surface: mountain slope, carved bowl with walls, rollers and kickers.
- function design(run,x,z){
+ const design=(run,x,z)=>blend(run.index,x,z,run.land??=(u,v)=>terrain(run,u,v),noise)
+ function terrain(run,x,z){
   if(run.trail)return wood(x,z)
   if(run.indoor)return 0
   const t=progress(run,z),k=slopeOf(run,z),d=(x-run.cx(z))/sqrt(1+k*k),a=abs(d),h=run.half
@@ -63,44 +68,46 @@ export function createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,n
  const runAt=x=>x<230?0:x<700?1:x<1400?2:x<1950?3:x<2500?4:5
  const height=(x,z)=>{const i=runAt(x);return i?read(AREAS[i],x,z):valleyHeight(x,z)}
 
- function build(i){
-  const run=AREAS[i],group=new T.Group();scene.add(group)
-  height(run.ox,0);const {nx,nz,x0,data}=run.grid,D=run.z1-run.z0
-  if(run.long)ribbon(run,group);else{
+ // Built in small steps, so that it can go on quietly while the child is walking somewhere else.
+ function* build(i){
+  const run=AREAS[i],group=new T.Group();group.visible=false;scene.add(group)
+  while(!run.grid){run.grid=lattice(run,2);yield}
+  const {nx,nz,x0,data}=run.grid,D=run.z1-run.z0
+  if(!run.indoor)yield* ribbon(run,group);else{
   const g=new T.PlaneGeometry(run.w,D,nx,nz).rotateX(-PI/2).translate(run.ox,0,(run.z0+run.z1)/2),p=g.attributes.position,uv=g.attributes.uv
   for(let k=0;k<p.count;k++){p.setY(k,data[k]);uv.setXY(k,(p.getX(k)-x0)/110,1-(p.getZ(k)-run.z0)/110)}
   g.computeVertexNormals();const land=new T.Mesh(g,snow);land.receiveShadow=true;land.frustumCulled=false;group.add(land);field.land(run.id,land,run.w,D,nx,nz,x0,run.z0);if(run.indoor)land.visible=false}
-  if(run.indoor){return built[i]={group,trees:[],room:furnish(group,{surface,flake})}}
+  if(run.indoor){return {group,trees:[],room:yield* furnish(group,{surface,flake})}}
   // Distant range, standing on the same falling ground.
   const reach=run.id==='moose'?460:run.id==='summit'?620:430,n=run.long?90:170,range=new T.PlaneGeometry(reach*2,run.long?2300:reach*2,n,run.long?230:n).rotateX(-PI/2),q=range.attributes.position,colors=[]
-  for(let k=0;k<q.count;k++){const x=q.getX(k),z=q.getZ(k),out=hypot(max(0,abs(x)-run.w*.5+5),max(0,run.z0-z-2,z-run.z1-2));let h=0;for(let s=74;s>5;s*=.52)h+=s*abs(noise(x/s+31*i,z/s+17)-.5)*1.9;q.setY(k,design(run,run.ox+clamp(x,-run.w/2,run.w/2),clamp(z,run.z0,run.z1))-9+smoothstep(out,0,34)*9+clamp((out-12)/75,0,1)*(h+14))}
-  range.computeVertexNormals();for(let k=0;k<q.count;k++)colors.push(...new T.Color(range.attributes.normal.getY(k)>.66+rand()*.16?0xe8f1ff:0x3a4a5d).toArray())
+  for(let k=0;k<q.count;k++){if(!(k%400))yield;const x=q.getX(k),z=q.getZ(k),out=hypot(max(0,abs(x)-run.w*.5+5),max(0,run.z0-z-2,z-run.z1-2));let h=0;for(let s=74;s>5;s*=.52)h+=s*abs(noise(x/s+31*i,z/s+17)-.5)*1.9;q.setY(k,design(run,run.ox+clamp(x,-run.w/2,run.w/2),clamp(z,run.z0,run.z1))-9+smoothstep(out,0,34)*9+clamp((out-12)/75,0,1)*(h+14))}
+  yield;range.computeVertexNormals();yield;for(let k=0;k<q.count;k++)colors.push(...new T.Color(range.attributes.normal.getY(k)>.66+rand()*.16?0xe8f1ff:0x3a4a5d).toArray())
   range.setAttribute('color',new T.Float32BufferAttribute(colors,3));const far=new T.Mesh(range,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));far.position.x=run.ox;group.add(far)
-  if(run.trail){const w=plantWoods(group,{height,rand,firs,mat});return built[i]={group,...w}}
+  if(run.trail){const w=yield* plantWoods(group,{height,rand,firs,mat});yield* links.grow(i);w.trees.push(...links.trees(i));return {group,...w}}
   // Forest: modelled spruces line the chute, light card trees fill the slopes.
   const near=[],wide=[],trees=[]
-  for(let k=0;near.length<run.spruces&&k<6000;k++){const z=lerp(run.z0+8,run.z1-8,rand()),s=rand()<.5?-1:1,x=run.cx(z)+s*(run.half+5.2+rand()*9)*sqrt(1+slopeOf(run,z)**2);if(clear(x,z,3.4)&&near.every(([a,b])=>hypot(a-x,b-z)>4.6))near.push([x,z,5.5+rand()*8,true])}
-  for(let k=0;wide.length<run.firs&&k<30000;k++){const z=lerp(run.z0+3,run.z1-3,rand()),x=run.ox+(rand()-.5)*(run.w-8);if(clear(x,z,9)&&near.every(([a,b])=>hypot(a-x,b-z)>3))wide.push([x,z,6+rand()*11])}
-  function clear(x,z,gap){for(let v=-14;v<=14;v+=2)if(hypot(x-run.cx(z+v),v)<run.half+gap)return false;return abs(x-run.ox)<run.w/2-4&&!(z>run.finish-6&&abs(x-run.cx(z))<13)&&!(hypot(x-run.start[0],z-run.start[1])<10)&&!(hypot(x-run.start[0]-11,z-run.start[1])<5.5)}
-  forest(group,near,height,rand);if(run.long)for(let z=run.z0;z<run.z1;z+=90){const some=wide.filter(t=>t[1]>=z&&t[1]<z+90);if(some.length)firs(group,some,height)}else firs(group,wide,height);
+  for(let k=0;near.length<run.spruces&&k<6000;k++){if(!(k%60))yield;const z=lerp(run.z0+8,run.z1-8,rand()),s=rand()<.5?-1:1,x=run.cx(z)+s*(run.half+5.2+rand()*9)*sqrt(1+slopeOf(run,z)**2);if(clear(x,z,3.4)&&near.every(([a,b])=>hypot(a-x,b-z)>4.6))near.push([x,z,5.5+rand()*8,true])}
+  for(let k=0;wide.length<run.firs&&k<30000;k++){if(!(k%60))yield;const z=lerp(run.z0+3,run.z1-3,rand()),x=run.ox+(rand()-.5)*(run.w-8);if(clear(x,z,9)&&near.every(([a,b])=>hypot(a-x,b-z)>3))wide.push([x,z,6+rand()*11])}
+  function clear(x,z,gap){for(let v=-14;v<=14;v+=2)if(hypot(x-run.cx(z+v),v)<run.half+gap)return false;return apart(i,x,z)>21&&abs(x-run.ox)<run.w/2-4&&!(z>run.finish-6&&abs(x-run.cx(z))<13)&&!(hypot(x-run.start[0],z-run.start[1])<10)&&!(hypot(x-run.start[0]-11,z-run.start[1])<5.5)}
+  yield;forest(group,near,height,rand);yield;if(run.long)for(let z=run.z0;z<run.z1;z+=90){const some=wide.filter(t=>t[1]>=z&&t[1]<z+90);if(some.length)firs(group,some,height);yield}else firs(group,wide,height);yield
   if(run.long)for(const o of group.children)if(o.isInstancedMesh){o.computeBoundingSphere();run.parts.push([o,o.boundingSphere.center.z])}
   trees.push(...near,...wide)
-  dress(run,group)
+  yield;dress(run,group);yield;yield* links.grow(i)
   // Trailhead back to the forest, and dead trunks for the owl.
   const sx=run.start[0],sz=run.start[1],posts=[[sx+12.6,sz+1.2]];sign(group,sx+12.6,height(sx+12.6,sz+1.2),sz+1.2,-1.9,[['Forest Trail',1]])
   const seats=[[8.5,13,3],[-10,9,3.2],[-13,30,2.8],[13,42,3.1]].map(([a,b,h],k)=>{const z=sz+b,x=run.cx(z)+a+Math.sign(a)*2;posts.push([x,z]);return snag(group,x,height(x,z),z,h,k+2)})
-  built[i]={group,trees:[...trees.filter(([x,z])=>posts.every(([a,b])=>hypot(a-x,b-z)>.6)),...posts.map(([x,z])=>[x,z,0])],near,perches:[],seats};return built[i]
+  return {group,trees:[...links.trees(i),...trees.filter(([x,z])=>posts.every(([a,b])=>hypot(a-x,b-z)>.6)),...posts.map(([x,z])=>[x,z,0])],near,perches:[],seats}
  }
- // A very long hill is drawn in slices, and only the slices near the child are shown.
- function ribbon(run,group){
+ // The ground is drawn in slices. On a very long hill only the slices near the child are shown.
+ function* ribbon(run,group){
   const {nx,nz,x0,data}=run.grid,c=run.cell,w=nx+1,N=w*(nz+1),normal=new Float32Array(N*3)
-  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const k=j*w+i,a=i?1:0,b=i<nx?1:0,e=j?1:0,f=j<nz?1:0,gx=(data[k+b]-data[k-a])/((a+b)*c),gz=(data[k+f*w]-data[k-e*w])/((e+f)*c),l=1/hypot(gx,1,gz);normal[k*3]=-gx*l;normal[k*3+1]=l;normal[k*3+2]=-gz*l}
-  field.land(run.id,{geometry:{attributes:{position:{count:N,getY:i=>data[i]},normal:{getX:i=>normal[i*3],getY:i=>normal[i*3+1],getZ:i=>normal[i*3+2]}}}},nx*c,nz*c,nx,nz,x0,run.z0) // true size: run.w and D need not be whole cells
-  run.parts=[];const rows=Math.round(60/c)
+  for(let j=0;j<=nz;j++){if(!(j%16))yield;for(let i=0;i<=nx;i++){const k=j*w+i,a=i?1:0,b=i<nx?1:0,e=j?1:0,f=j<nz?1:0,gx=(data[k+b]-data[k-a])/((a+b)*c),gz=(data[k+f*w]-data[k-e*w])/((e+f)*c),l=1/hypot(gx,1,gz);normal[k*3]=-gx*l;normal[k*3+1]=l;normal[k*3+2]=-gz*l}}
+  field.land(run.id,{geometry:{attributes:{position:{count:N,getY:i=>data[i]},normal:{getX:i=>normal[i*3],getY:i=>normal[i*3+1],getZ:i=>normal[i*3+2]}}}},nx*c,nz*c,nx,nz,x0,run.z0,shift[run.index]) // true size: run.w and D need not be whole cells
+  yield;const [su,sv]=shift[run.index];run.parts=[];const rows=Math.round(60/c)
   for(let j0=0;j0<nz;j0+=rows){const m=min(rows,nz-j0),P=new Float32Array(w*(m+1)*3),U=new Float32Array(w*(m+1)*2),I=new Uint32Array(nx*m*6);let q=0
-   for(let j=0;j<=m;j++)for(let i=0;i<=nx;i++){const k=j*w+i;P[k*3]=x0+i*c;P[k*3+1]=data[(j0+j)*w+i];P[k*3+2]=run.z0+(j0+j)*c;U[k*2]=i*c/110;U[k*2+1]=1-(j0+j)*c/110}
+   for(let j=0;j<=m;j++)for(let i=0;i<=nx;i++){const k=j*w+i;P[k*3]=x0+i*c;P[k*3+1]=data[(j0+j)*w+i];P[k*3+2]=run.z0+(j0+j)*c;U[k*2]=i*c/110+su;U[k*2+1]=1-(j0+j)*c/110+sv}
    for(let j=0;j<m;j++)for(let i=0;i<nx;i++){const a=j*w+i,b=a+w;I[q++]=a;I[q++]=b;I[q++]=a+1;I[q++]=b;I[q++]=b+1;I[q++]=a+1}
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(normal.slice(j0*w*3,(j0+m+1)*w*3),3));g.setAttribute('uv',new T.BufferAttribute(U,2));g.setIndex(new T.BufferAttribute(I,1));const land=new T.Mesh(g,snow);land.receiveShadow=true;group.add(land);run.parts.push([land,run.z0+(j0+m/2)*c])}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(normal.slice(j0*w*3,(j0+m+1)*w*3),3));g.setAttribute('uv',new T.BufferAttribute(U,2));g.setIndex(new T.BufferAttribute(I,1));const land=new T.Mesh(g,snow);land.receiveShadow=true;group.add(land);run.parts.push([land,run.z0+(j0+m/2)*c]);yield}
  }
  // Snow-capped rock arches over the lane, and a gate of moose antlers at the top.
  function wonders(run,group){
@@ -123,15 +130,23 @@ export function createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,n
  let chev;function chevron(){return chev??=texture(256,(c,n)=>{c.fillStyle='#d8431d';c.fillRect(0,0,n,n);c.strokeStyle='#fff';c.lineWidth=30;for(let i=0;i<3;i++){c.beginPath();c.moveTo(50+i*70,30);c.lineTo(100+i*70,n/2);c.lineTo(50+i*70,n-30);c.stroke()}})}
  function banner(text){return texture(1024,(c,n)=>{c.scale(2,2);n=512;c.fillStyle='#173f63';c.fillRect(0,0,n,n);c.fillStyle='#f4f8fc';c.fillRect(0,0,n,26);c.fillRect(0,n-26,n,26);c.save();c.translate(n/2,n/2);c.scale(.22*Math.min(1,13/text.length)*1.0,2.0);c.font='bold 190px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillText(text,0,8);c.restore()})}
 
- function enter(i){
-  if(!built[i])build(i)
-  if(i!==current||!field.active){built.forEach((b,k)=>{if(b)b.group.visible=k===i});field.use(i?AREAS[i].id:'valley');field.active=true;current=i;scene.fog.density=AREAS[i].fog;light.x=NaN}
+ // Work on an area for up to so many milliseconds. True once it is finished.
+ const works=[]
+ function prepare(i,ms=1e9){
+  if(built[i])return true
+  const work=works[i]??=build(i),until=performance.now()+ms;do{const s=work.next();if(s.done){built[i]=s.value;works[i]=null;return true}}while(performance.now()<until);return false
+ }
+ // "move" is set when walking through a lane: the child's surroundings come along.
+ function enter(i,move=null){
+  prepare(i)
+  if(i!==current||!field.active){built.forEach((b,k)=>{if(b)b.group.visible=k===i});links.show(i);field.use(i?AREAS[i].id:'valley',!!move);field.active=true;current=i;scene.fog.density=AREAS[i].fog
+   if(move&&!isNaN(light.x)&&i){light.add(home0.set(...move));sun.position.copy(light).add(home);sun.target.position.copy(light);sun.target.updateMatrixWorld();changed=true}else light.x=NaN}
   return AREAS[i]
  }
  // The static shadow map is re-centred in coarse steps instead of being redrawn each frame.
- const home=sun.position.clone(),light=new T.Vector3(NaN,0,0)
+ const home=sun.position.clone(),light=new T.Vector3(NaN,0,0),home0=new T.Vector3();let changed=false
  function shadows(x,z,renderer){
-  if((found||current===3)&&!RUNS[5].grid)RUNS[5].grid=lattice(RUNS[5],LITE?2:3)
+  if(changed){changed=false;renderer.shadowMap.needsUpdate=true}
   if(current===5)for(const [o,at] of RUNS[5].parts)o.visible=abs(at-z-60)<(LITE?300:430)
   if(!current){if(light.x!==0){light.set(0,0,0);sun.position.copy(home);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}return}
   if(AREAS[current].indoor)return
@@ -148,6 +163,8 @@ export function createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,n
 
  // Sliding: gravity along the real surface, light snow drag, edge steering, banks and flight.
  const G=9.8
+ // Heavy snow holds the tube down over ripples; only a real jump, with air still under it a moment later, lets go.
+ const lifts=s=>{const t=.22;return s.y+s.vy*t-G*t*t/2-height(s.x+s.vx*t,s.z+s.vz*t)>.14}
  function slide(s,dt,input){
   const run=RUNS[current],steps=max(1,Math.ceil(dt/.012)),h=dt/steps;let event=null
   for(let n=0;n<steps;n++){
@@ -167,15 +184,15 @@ export function createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,n
    const along=s.vx*tx+s.vz*tz;if(along<3){s.vx+=tx*(3-along)*3*h;s.vz+=tz*(3-along)*3*h}
    s.x+=s.vx*h;s.z+=s.vz*h
    const ground=height(s.x,s.z)
-   if(s.air){s.vy-=G*h;s.y+=s.vy*h;s.time+=h;if(s.y<=ground){s.hit=min(1,max(0,-(s.vy-(ground-s.last)/h))/7);if(s.time>.16)event='land';s.y=ground;s.air=false;s.vy=0}}
-   else{const vy=(ground-s.last)/h,next=s.y+(s.vy-G*h)*h;if(next>ground+(current?.018:.05)){s.air=true;s.time=0;s.y=next;s.vy-=G*h}else{s.vy=lerp(s.vy,vy,min(1,h*40));s.y=ground}}
+   if(s.air){s.vy-=G*h;s.y+=s.vy*h;s.time+=h;if(s.y<=ground){s.hit=min(1,max(0,-(s.vy-(ground-s.last)/h))/7);if(s.time>.16)event='land';s.y=ground;s.air=false;s.vy=(ground-s.last)/h}}   // carry on down the slope, not from a standstill
+   else{const vy=(ground-s.last)/h,next=s.y+(s.vy-G*h)*h;if(next>ground+(current?.018:.05)&&lifts(s)){s.air=true;s.time=0;s.y=next;s.vy-=G*h}else{s.vy=lerp(s.vy,vy,min(1,h*40));s.y=ground}}
    s.last=ground
   }
   s.done=s.z>=run.finish+(current?3:0);return event
  }
- const api={demo:false,height,enter,slide,finish,unlocked,discover,shadows,trees:()=>built[current]?.trees,scenery:()=>built[current],
+ const api={peek(i){built.forEach((b,k)=>{if(b)b.group.visible=k===i});links.show(i)},demo:false,height,enter,areas:AREAS,prepare,has:i=>!!built[i],parts:i=>[...built[i].group.children,...(i===4?[]:links.groups(i))],lanes:links,slide,finish,unlocked,discover,shadows,trees:()=>built[current]?.trees,scenery:()=>built[current],
   // Room for an animal away from the tubing lane.
-  roam(x,z,q){const r=AREAS[current];if(abs(x-r.ox)>r.w/2-4||z<r.z0+5||z>r.z1-5)return false;return r.trail||abs(x-r.cx(z))>r.half+2.6+q},offTrail,
+  roam(x,z,q){const r=AREAS[current];if(apart(current,x,z)<24||r.trail&&abs(z)>94)return false;if(abs(x-r.ox)>r.w/2-4||z<r.z0+5||z>r.z1-5)return false;return r.trail||abs(x-r.cx(z))>r.half+2.6+q},offTrail,
   rides:()=>rides,setRides(v){rides=v},get current(){return current},get run(){return AREAS[current]},bounds(){const r=AREAS[current];return r.box?r.box:current?[r.ox-r.w/2+9,r.ox+r.w/2-9,r.z0+10,r.z1-10]:[-30,31,-43,29]}}
  return api
 }
@@ -185,6 +202,6 @@ export function powderSpray(scene,map,height){
  const N=520,pos=new Float32Array(N*3).fill(-999),vel=new Float32Array(N*3),life=new Float32Array(N),fade=new Float32Array(N),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('fade',new T.BufferAttribute(fade,1))
  const m=new T.PointsMaterial({map,color:0xe9f1fb,size:.10,transparent:true,depthWrite:false,opacity:.8});m.onBeforeCompile=s=>{s.vertexShader='attribute float fade;varying float vFade;'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFade=fade;').replace('gl_PointSize = size;','gl_PointSize = size*(.5+1.1*(1.-fade));');s.fragmentShader='varying float vFade;'+s.fragmentShader.replace('#include <opaque_fragment>','diffuseColor.a*=vFade;\n#include <opaque_fragment>')}
  const p=new T.Points(g,m);p.frustumCulled=false;scene.add(p);let next=0
- return {burst(x,y,z,vx,vy,vz,count,spread=.8){for(let k=0;k<count;k++){const i=next++%N,r=()=>Math.random()-.5;pos.set([x+r()*.35*spread,y+Math.random()*.06,z+r()*.35*spread],i*3);vel.set([vx+r()*spread*2,vy*(.4+Math.random()*.8),vz+r()*spread*2],i*3);life[i]=.45+Math.random()*.55;fade[i]=.9}},
+ return {shift(d){for(let i=0;i<N;i++)if(life[i]>0){pos[i*3]+=d.x;pos[i*3+1]+=d.y;pos[i*3+2]+=d.z}g.attributes.position.needsUpdate=true},burst(x,y,z,vx,vy,vz,count,spread=.8){for(let k=0;k<count;k++){const i=next++%N,r=()=>Math.random()-.5;pos.set([x+r()*.35*spread,y+Math.random()*.06,z+r()*.35*spread],i*3);vel.set([vx+r()*spread*2,vy*(.4+Math.random()*.8),vz+r()*spread*2],i*3);life[i]=.45+Math.random()*.55;fade[i]=.9}},
   step(dt){let any=false;for(let i=0;i<N;i++){if(life[i]<=0){if(fade[i]){fade[i]=0;pos[i*3+1]=-999;any=true}continue}any=true;life[i]-=dt;const d=exp(-1.9*dt);vel[i*3]*=d;vel[i*3+2]*=d;vel[i*3+1]=vel[i*3+1]*d-6.5*dt;for(let a=0;a<3;a++)pos[i*3+a]+=vel[i*3+a]*dt;fade[i]=clamp(life[i]*1.7,0,.9);if(pos[i*3+1]<height(pos[i*3],pos[i*3+2]))life[i]=min(life[i],.05)}if(any){g.attributes.position.needsUpdate=true;g.attributes.fade.needsUpdate=true}}}
 }

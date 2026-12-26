@@ -1,5 +1,6 @@
 // A shy wild rabbit. It forages, washes, listens, and always keeps out of arm's reach.
 import * as T from 'three'
+import {measured} from './models.js'
 import {model as unpack} from './unpack.js'
 import {coat} from './fur.js'
 import bytes from './assets/bunny.glb.gz'
@@ -16,7 +17,7 @@ export function rabbit(scene,{ground,open,mark,spray,shade,sun,layer=3,size=1,ha
   const meshes=[];model.traverse(o=>{if(o.isBone&&o.name==='head')head=o;if(o.isMesh){o.frustumCulled=false;meshes.push(o)}})
   for(const o of meshes){o.receiveShadow=true;o.layers.enable(layer);if(o.material.name!=='fur')continue
    o.material=coat(0,look);for(let i=1;i<=LAYERS;i++){const s=new T.SkinnedMesh(o.geometry,coat(i/LAYERS,look));s.bind(o.skeleton,o.bindMatrix);s.frustumCulled=false;s.receiveShadow=true;s.renderOrder=i;o.parent.add(s)}}
-  wrap.visible=true;done()
+  measured(model);wrap.visible=true;done()
  },fail))
  function go(x,z,speed,state){b.tx=x;b.tz=z;b.goal=speed;b.state=state;b.clock=0}
  function pick(px,pz){

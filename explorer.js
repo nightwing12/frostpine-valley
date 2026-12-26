@@ -36,7 +36,7 @@ export function explorer(scene,{onReady,onError}){
    return {k,s,thigh:bones['thigh'+k],shin:bones['shin'+k],foot:bones['foot'+k],toe:bones['toe'+k],a:hip.distanceTo(knee),b:knee.distanceTo(ankle),
     // Ankle and heel relative to the ball of the foot on a flat sole.
     ankle:new T.Vector3(0,ankle.y+SOLE,ankle.z-toe.z),heel:new T.Vector3(0,0,ankle.z-.043-toe.z),side:ankle.x-toe.x,
-    down:false,ball:new T.Vector3(),yaw:0,off:new T.Vector3(),timer:1,target:new T.Vector3(),last:new T.Vector3()}
+    down:false,ball:new T.Vector3(),yaw:0,off:new T.Vector3(),timer:1,u:1,lift:0,flat:0,target:new T.Vector3(),last:new T.Vector3()}
   })
   const braids=['L','R'].map(k=>({chain:[1,2,3].map(i=>bones['braid'+i+k]),root:bones['braid0'+k],x:0,z:0,vx:0,vz:0}))
   return {model,mixer,actions,bones,parts,legs,braids,hips:bones.hips,weights:Object.fromEntries(Object.keys(actions).map(n=>[n,n==='idle'?1:0]))}
@@ -87,10 +87,10 @@ export function explorer(scene,{onReady,onError}){
  let angle=0,phase=0,travel=0,lean=0,bank=0,look=0,drop=0,puff=0,seat=0
  const old=new T.Vector3(),vel=new T.Vector3(),acc=new T.Vector3(),head=new T.Vector3(),headV=new T.Vector3()
  function pose(s){
-  const {x,y,z,vx,vz,ice,drift,ride,slope,dt,t,yaw,snap,sample,stamp,sink,climb,stuck,normal,air=0,steer=0,act:doing=null}=s
+  const {x,y,z,vx,vz,ice,drift,ride,slope,dt,t,yaw,snap,sample,stamp,sink,climb,stuck,normal,air=0,steer=0,act:doing=null,seatTo=null,lift=0,back=0}=s
   if(!rig)return
   const speed=Math.hypot(vx,vz),{legs,actions,bones,weights}=rig
-  if(snap){angle=yaw;vel.set(vx,0,vz);acc.set(0,0,0);lean=bank=look=drop=0;for(const n in weights)weights[n]=0;weights[ride?'ride':'idle']=1}
+  if(snap){angle=yaw;vel.set(vx,0,vz);acc.set(0,0,0);lean=bank=look=drop=0;for(const n in weights)weights[n]=0;weights[ride&&!(seatTo<1)?'ride':'idle']=1}
   // ---- facing and momentum ----
   const target=ride?(s.heading??yaw):s.face!=null?s.face:speed>.18?Math.atan2(-vx,-vz):angle,diff=wrapAngle(target-angle)
   const rate=ride?20:ice?5:7+3*Math.min(1,speed/3)
@@ -100,10 +100,11 @@ export function explorer(scene,{onReady,onError}){
   const push=-(acc.x*sa+acc.z*ca)
   lean=damp(lean,ride?0:clamp(push*.020,-.13,.15),7,dt);bank=damp(bank,ride?0:clamp(-diff*speed*.10,-.17,.17),7,dt);look=damp(look,clamp(diff*.8,-.7,.7),8,dt)
   // ---- clip weights share one gait phase so blends never scissor the legs ----
-  const go=ride||stuck?0:smoothstep(speed,.06,.75),run=smoothstep(speed,GAIT.walk.speed+.25,GAIT.run.speed-.3)
+  const go=ride&&!(seatTo<.02)||stuck||seatTo>.02&&!ride?0:smoothstep(speed,.06,.75),run=smoothstep(speed,GAIT.walk.speed+.25,GAIT.run.speed-.3)
   const want={idle:0,walk:0,run:0,deep:0,ice:0,ride:0,push:0,wait:0}
   const effort=stuck&&climb>s.lastClimb+1e-5
-  if(ride)want.ride=1
+  if(seatTo!=null){const on=seatTo>.02?1:0;want.ride=on;want[ride?'run':'idle']=1-on}
+  else if(ride)want.ride=1
   else if(sink>.12){want.push=effort?1:0;want.wait=effort?0:1}
   else if(ice){want.ice=.35+.65*smoothstep(speed,.2,1.2)*1;want.idle=1-want.ice;if(s.input){want.walk=.35*want.ice;want.ice*=.65}}
   else{want.idle=1-go;const moving=go;if(drift)want.deep=moving;else{want.run=moving*run;want.walk=moving*(1-run)}}
@@ -121,9 +122,9 @@ export function explorer(scene,{onReady,onError}){
   }
   act.before();rig.mixer.update(0);act.after();if(doing)act.body(doing)
   // ---- body placement ----
-  seat=damp(seat,ride?1:0,ride?14:6,dt);if(snap)seat=ride?1:0
+  seat=damp(seat,ride?1:0,ride?14:6,dt);if(snap)seat=ride?1:0;if(seatTo!=null)seat=seatTo
   // The seated origin drops so the hips rest in the well, just behind centre.
-  wrap.position.set(x+sa*.13*seat,y+SOLE-.50*seat,z+ca*.13*seat)
+  wrap.position.set(x+sa*(.13*seat+back),y+SOLE-.50*seat+lift+(seatTo==null?0:ride?-.185*(1-seat):.185*seat),z+ca*(.13*seat+back))
   wrap.rotation.set(0,angle+Math.PI,0,'YXZ')
   if(ride){q.setFromUnitVectors(Y,normal||Y);wrap.quaternion.premultiply(q);wrap.rotateZ(-steer*.13);wrap.position.addScaledVector(va.copy(normal||Y).sub(Y),-.05)}
   if(doing?.lie>0){// Lie along the ground, not along the horizon.
@@ -137,7 +138,7 @@ export function explorer(scene,{onReady,onError}){
   else if(!ride&&!ice){const up=clamp((sample(x-sa*.3,z-ca*.3)-sample(x+sa*.3,z+ca*.3))/.6,-.6,.6);rig.hips.rotateX(up*.24)}
   rig.model.updateWorldMatrix(true,true)
   // ---- feet ----
-  if(ride||sink>.12){for(const l of legs){l.down=false;l.timer=1;l.off.set(0,0,0)}drop=damp(drop,0,10,dt)}
+  if(ride||sink>.12||seatTo>.02){for(const l of legs){l.down=false;l.timer=l.u=1;l.lift=0;l.off.set(0,0,0)}drop=damp(drop,0,10,dt)}
   else feet({x,z,dt,snap,sample,stamp,ice,speed,sa,ca,gaitW,stance,go,drift,free:doing?.free||0,hold:!!doing?.pose})
   if(doing?.hands)for(const k of ['L','R'])act.reach(k,doing.hands[k])
   hair(dt,snap,ride,doing?.lie||0)
@@ -204,6 +205,8 @@ export function explorer(scene,{onReady,onError}){
    if((leg.down||!moving)&&free<.05)need=Math.max(need,hip.y-leg.target.y-Math.sqrt(Math.max(.01,max*max-flat*flat)))
   }
   // Lower the pelvis just enough for the supporting leg, then solve both.
+  // One bad number here would stay for good and take the whole child out of sight, so it never gets to stay.
+  if(!Number.isFinite(need+drop)){need=drop=0;for(const l of legs){l.down=true;l.timer=l.u=1;l.lift=l.flat=l.bend=0;l.off.set(0,0,0);l.toe.getWorldPosition(l.ball);l.foot.getWorldPosition(l.target);l.foot.getWorldQuaternion(l.rot)}}
   drop=snap?need:need>drop?damp(drop,need,30,dt):damp(drop,need,9,dt)
   wrap.position.y-=clamp(drop,0,.22);rig.model.updateWorldMatrix(true,true)
   for(const leg of legs){
@@ -232,5 +235,7 @@ export function explorer(scene,{onReady,onError}){
   for(const b of braids){b.root.rotation.set(b.x*.45,0,b.z*.35);b.chain.forEach((c,i)=>c.rotation.set(b.x*(.25+.05*i),0,b.z*.27))}
   puff=damp(puff,clamp(headV.y*-.012,-.014,.014),18,dt);bones.pack.position.y=(bones.pack.userData.y??=bones.pack.position.y)+puff
  }
- return {wrap,choose,pose,get act(){return act},get pack(){return pack},get ready(){return !!rig},get rig(){return rig},get phase(){return phase},get angle(){return angle}}
+ // The whole world has moved by d; nothing about the pose changes.
+ function shift(d){wrap.position.add(d);head.add(d);if(rig)for(const l of rig.legs)for(const v of [l.ball,l.target,l.last]){v.x+=d.x;v.z+=d.z;if(v!==l.ball)v.y+=d.y}}
+ return {wrap,choose,pose,shift,get act(){return act},get pack(){return pack},get ready(){return !!rig},get rig(){return rig},get phase(){return phase},get angle(){return angle}}
 }

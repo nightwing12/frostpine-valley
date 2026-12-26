@@ -1,8 +1,13 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+// Three measures skinned shapes bone by bone the first time they are drawn, a long pause for a furry animal.
+// These are never culled, so the resting shape is near enough.
+export function measured(root){root.traverse(o=>{if(!o.isSkinnedMesh||o.boundingSphere)return;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();o.boundingSphere=o.geometry.boundingSphere.clone()})}
 
 // Batch fixed details by material, retaining independent transforms for joints.
-export function batch(parent){
+export function batch(parent){for(const _ of batching(parent));}
+// The same, a little at a time.
+export function* batching(parent){
  const groups=new Map()
  for(const part of [...parent.children]){
   if(part.userData.flex||!part.isMesh||part.isInstancedMesh||part.material.transparent)continue
@@ -12,17 +17,20 @@ export function batch(parent){
  }
  for(const [material,list] of groups){
   if(list.length<2)continue
-  const all=list.map(p=>{
+  const all=[]
+  for(const p of list){
+   if(all.length%40===39)yield
    p.updateMatrix()
    const g=p.geometry.clone().applyMatrix4(p.matrix)
    if(!material.map)g.deleteAttribute('uv')
-   return g.index?g.toNonIndexed():g
-  })
+   all.push(g.index?g.toNonIndexed():g)
+  }
+  yield
   const joined=new T.Mesh(mergeGeometries(all),material)
   joined.castShadow=list[0].castShadow
   joined.receiveShadow=true
   parent.remove(...list)
-  parent.add(joined)
+  parent.add(joined);yield
  }
 }
 export function details(scene,tube,box,mesh,wood,trim,white,glow,mat){
@@ -47,10 +55,12 @@ export function details(scene,tube,box,mesh,wood,trim,white,glow,mat){
  }
  board(-10,2.45,-12.22,1.94,.18,.41,wood)
  board(-10,2.58,-12.21,1.99,.1,.45,white)
- for(let i=0;i<7;i++)board(-10.57+i*.19,1.2,-12.28,.178,2.24,.09,wood)
- board(-10,1.78,-12.21,.73,.62,.085,trim)
- for(let s of [-1,1])board(-10+s*.16,1.78,-12.16,.265,.52,.04,glow)
- board(-9.49,1.05,-12.18,.09,.29,.08,brass)
+ // The door hangs on hinges at its left edge.
+ const door=new T.Group(),leaf=new T.Group();door.position.set(-10.665,0,-12.235);leaf.position.copy(door.position).negate();door.add(leaf);scene.add(door)
+ for(let i=0;i<7;i++)box(-10.57+i*.19,1.2,-12.236,.178,2.24,.075,wood,leaf)
+ box(-10,1.78,-12.185,.73,.62,.05,trim,leaf);box(-10,1.2,-12.276,1.26,2.2,.01,trim,leaf)
+ for(let s of [-1,1])box(-10+s*.16,1.78,-12.155,.265,.52,.03,glow,leaf)
+ box(-9.49,1.05,-12.165,.09,.29,.08,brass,leaf);batch(leaf)
  board(-10,.07,-12.04,2,.24,.83,wood)
  board(-10,3.4,-12.43,8.4,.17,.27,trim)
  board(-10,4.29,-12.42,1.27,1.16,.22,trim)
@@ -71,7 +81,7 @@ export function details(scene,tube,box,mesh,wood,trim,white,glow,mat){
   const path=new T.CatmullRomCurve3([-.13,-.1,.1,.13].map((z,i)=>new T.Vector3(s*.54,i===0||i===3?.16:.24,z)))
   mesh(new T.TubeGeometry(path,16,.024,8),iron,0,0,0,tube)
  }
- batch(tube)
+ batch(tube);return door
 }
 // Boughs and trunks between the camera and the explorer dissolve so they never block the view.
 export const sightline={value:new T.Vector3(0,0,-1)}
@@ -81,7 +91,13 @@ function seeThrough(m){
  return m
 }
 // light: fewer, broader boughs, for phones and for the densely planted forest.
+const shapes={}
 export function forest(scene,trees,height,rand,light=LITE){
+ // Every wood shares the same modelled trees, so later ones cost no more shaders or memory.
+ const {template,boughs}=shapes[light]??=fir(rand,light)
+ plant(scene,trees,height,template,boughs)
+}
+function fir(rand,light){
  const boughs=[]          // exact resting points on the snow of some boughs, for a nine metre tree
  // Model staggered sprays of needles with individual snow caps for nearby trees.
  const template=new T.Group()
@@ -107,7 +123,9 @@ export function forest(scene,trees,height,rand,light=LITE){
   }
  }
  {const v=new T.Vector3();template.updateMatrixWorld(true);for(const p of template.children){if(p.material!==snow||p.position.y>6.6||p.scale.z<.55)continue;const g=p.geometry.attributes.position;let top=null;for(let i=0;i<g.count;i++){v.fromBufferAttribute(g,i);if(v.z<.1||v.z>.75)continue;v.applyMatrix4(p.matrixWorld);if(!top||v.y>top.y)top=v.clone()}if(top)boughs.push(top.toArray())}}
- batch(template)
+ batch(template);return {template,boughs}
+}
+function plant(scene,trees,height,template,boughs){
  // Planted in patches along the slope so whole patches outside the view cost nothing.
  const patches=new Map();trees.forEach((s,i)=>{s[4]=i*1.3;s[5]=boughs;const k=trees.length>40?Math.floor(s[0]/40)+','+Math.floor(s[1]/30):0;patches.get(k)?.push(s)||patches.set(k,[s])})
  for(const sites of patches.values())for(const part of template.children){

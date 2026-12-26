@@ -4,7 +4,7 @@ import * as T from 'three'
 const N=1024,CELL=.025,HALF=LITE?96:144          // 25.6 m of memory, 7.2 m of real geometry
 const mod=(a,n)=>((a%n)+n)%n
 const GLSL=`
-uniform sampler2D uPress,uGround,uSilhouette;uniform vec2 uCenter,uOrigin;uniform vec4 uGrid;uniform mat4 uSun;uniform vec3 uSunTint;
+uniform sampler2D uPress,uGround,uSilhouette;uniform vec2 uCenter,uOrigin;uniform vec4 uGrid;uniform vec2 uShift;uniform mat4 uSun;uniform vec3 uSunTint;
 float pressAt(ivec2 p){return texelFetch(uPress,ivec2(p.x&${N-1},p.y&${N-1}),0).r;}
 float press(vec2 w){vec2 g=w/${CELL};ivec2 i=ivec2(floor(g));vec2 f=fract(g);return mix(mix(pressAt(i),pressAt(i+ivec2(1,0)),f.x),mix(pressAt(i+ivec2(0,1)),pressAt(i+ivec2(1,1)),f.x),f.y);}
 float within(vec2 w){vec2 d=abs(w-uCenter);return 1.-smoothstep(11.,12.4,max(d.x,d.y));}
@@ -12,7 +12,7 @@ float within(vec2 w){vec2 d=abs(w-uCenter);return 1.-smoothstep(11.,12.4,max(d.x
 export function snowfield(renderer,scene,base){
  const depth=new Float32Array(N*N),map=new T.DataTexture(depth,N,N,T.RedFormat,T.FloatType)
  map.needsUpdate=true
- const uniforms={uPress:{value:map},uGround:{value:null},uSilhouette:{value:null},uCenter:{value:new T.Vector2()},uOrigin:{value:new T.Vector2()},uGrid:{value:new T.Vector4(1,1,1,0)},uSun:{value:new T.Matrix4()},uSunTint:{value:new T.Color(.52,.60,.74)}}
+ const uniforms={uPress:{value:map},uGround:{value:null},uSilhouette:{value:null},uCenter:{value:new T.Vector2()},uOrigin:{value:new T.Vector2()},uGrid:{value:new T.Vector4(1,1,1,0)},uShift:{value:new T.Vector2()},uSun:{value:new T.Matrix4()},uSunTint:{value:new T.Color(.52,.60,.74)}}
  let ci=0,cj=0,dirtyLo=N,dirtyHi=-1
  const grounds=new Map()
 
@@ -25,11 +25,11 @@ export function snowfield(renderer,scene,base){
     vec4 node(ivec2 p){return texelFetch(uGround,clamp(p,ivec2(0),ivec2(int(uGrid.y),int(uGrid.w))),0);}
     vec4 land(vec2 w){vec2 g=(w-uOrigin)*uGrid.x;ivec2 i=ivec2(floor(g));vec2 k=fract(g);vec4 b=node(i+ivec2(1,0)),c=node(i+ivec2(0,1));
      // Same two triangles per cell as the hillside mesh, or cracks open along the edge of the patch.
-     if(k.x+k.y<1.){vec4 a=node(i);return a+(b-a)*k.x+(c-a)*k.y;}vec4 d=node(i+ivec2(1,1));return d+(c-d)*(1.-k.x)+(b-d)*(1.-k.y);}`:''))
+     bool low=k.x+k.y<1.;vec4 a=node(low?i:i+ivec2(1,1));if(!low)k=1.-k.yx;return a+(low?b-a:c-a)*(low?k.x:k.y)+(low?c-a:b-a)*(low?k.y:k.x);}`:''))
    if(patch){
     v=v.replace('#include <uv_vertex>','').replace('#include <beginnormal_vertex>',`vec2 snowXZ=position.xz+uCenter;vec4 snowL=land(snowXZ);vec3 objectNormal=normalize(vec3(snowL.y,1.,snowL.z));`)
     v=v.replace('#include <begin_vertex>',`float rim=max(abs(position.x),abs(position.z));vec3 transformed=vec3(snowXZ.x,snowL.x+press(snowXZ)*(1.-smoothstep(${(HALF*CELL-.85).toFixed(2)},${(HALF*CELL-.27).toFixed(2)},rim)),snowXZ.y);
-     vec2 snowUV=vec2((snowXZ.x-uOrigin.x)/uGrid.z,1.-(snowXZ.y-uOrigin.y)/uGrid.z);
+     vec2 snowUV=vec2((snowXZ.x-uOrigin.x)/uGrid.z,1.-(snowXZ.y-uOrigin.y)/uGrid.z)+uShift;
      vMapUv=(mapTransform*vec3(snowUV,1.)).xy;vNormalMapUv=(normalMapTransform*vec3(snowUV,1.)).xy;vRoughnessMapUv=(roughnessMapTransform*vec3(snowUV,1.)).xy;`)
    }
    v=v.replace('#include <project_vertex>','#include <project_vertex>\nvSnow=(modelMatrix*vec4(transformed,1.)).xyz;')
@@ -66,13 +66,21 @@ export function snowfield(renderer,scene,base){
  const patch=new T.Mesh(geometry,patchMaterial);patch.frustumCulled=false;patch.receiveShadow=true;scene.add(patch)
 
  // Registers a square ground lattice so the patch follows exactly the same surface.
- function land(name,mesh,width,depth,nx,nz,x0,z0){
+ function land(name,mesh,width,depth,nx,nz,x0,z0,shift=[0,0]){
   const p=mesh.geometry.attributes.position,m=mesh.geometry.attributes.normal,data=new Float32Array((nx+1)*(nz+1)*4)
   for(let i=0;i<p.count;i++){const ny=m.getY(i);data.set([p.getY(i),m.getX(i)/ny,m.getZ(i)/ny,0],i*4)}
   const t=new T.DataTexture(data,nx+1,nz+1,T.RGBAFormat,T.FloatType);t.needsUpdate=true
-  grounds.set(name,{t,origin:new T.Vector2(x0,z0),grid:new T.Vector4(nx/width,nx,110,nz)})
+  grounds.set(name,{t,origin:new T.Vector2(x0,z0),grid:new T.Vector4(nx/width,nx,110,nz),shift})
  }
- function use(name){const g=grounds.get(name);uniforms.uGround.value=g.t;uniforms.uOrigin.value.copy(g.origin);uniforms.uGrid.value.copy(g.grid);clear()}
+ // Sends the heights to the graphics card ahead of time.
+ const warm=name=>renderer.initTexture(grounds.get(name).t)
+ function use(name,keep=false){const g=grounds.get(name);uniforms.uGround.value=g.t;uniforms.uOrigin.value.copy(g.origin);uniforms.uGrid.value.copy(g.grid);uniforms.uShift.value.set(...g.shift);if(!keep)clear()}
+ // Moves everything pressed so far along with the child, into the next area.
+ function carry(dx,dz){
+  const di=Math.round(dx/CELL),dj=Math.round(dz/CELL),old=depth.slice(),k=mod(di,N);ci+=di;cj+=dj
+  for(let j=0;j<N;j++){const from=j*N,to=mod(j+dj,N)*N;depth.set(old.subarray(from,from+N-k),to+k);depth.set(old.subarray(from+N-k,from+N),to)}
+  dirtyLo=0;dirtyHi=N-1
+ }
  function clear(){depth.fill(0);dirtyLo=0;dirtyHi=N-1}
  function wipe(i0,i1,j0,j1){for(let j=j0;j<j1;j++){const r=mod(j,N)*N;for(let i=i0;i<i1;i++)depth[r+mod(i,N)]=0}dirtyLo=0;dirtyHi=N-1}
  function follow(x,z){
@@ -124,7 +132,7 @@ export function snowfield(renderer,scene,base){
   press(hx,hz,ax,az,.043,.040,down,{edge:.016,rim:.026,pile:.5,cap:.028,tread:.007});press(ax,az,bx,bz,.041,.050,down,{edge:.016,rim:.026,pile:.5,cap:.028,tread:.007})
  }
  const read=(x,z)=>{const i=Math.round(x/CELL),j=Math.round(z/CELL);return Math.abs(i-ci)<N/2&&Math.abs(j-cj)<N/2?depth[mod(j,N)*N+mod(i,N)]:0}
- return {uniforms,press,boot,follow,flush,land,use,clear,read,patch,dress}
+ return {uniforms,press,boot,follow,flush,land,use,warm,carry,clear,read,patch,dress}
 }
 
 // A tight sun-aligned silhouette of the explorer, projected on the snow as a soft moving shadow.

@@ -1,6 +1,7 @@
 // Deer, elk, moose, fox and squirrel. One rig, one gait solver: hooves are planted in the world and
 // stay there while the body travels over them, so nothing slides and every print is where a foot was.
 import * as T from 'three'
+import {measured} from './models.js'
 import {model as unpack} from './unpack.js'
 import {coat,groundShadow,SHADOW} from './fur.js'
 import deer from './assets/deer.glb.gz'
@@ -29,7 +30,7 @@ export function beast(scene,kind,{ground:floor,open,mark,spray,sun,field,trees,s
   const at=(o,v=new T.Vector3())=>{v.set(0,0,0);for(let p=o;p?.isBone;p=p.parent)v.add(p.rest);return v};for(const n in B)P[n]=at(B[n])
   for(const o of furs){const v=o.geometry.attributes.position;for(let i=0;i<v.count;i++)if(v.getZ(i)>headTip.z)headTip={y:v.getY(i),z:v.getZ(i)}
   const LAYERS=LITE?Math.round(K.layers*.45):K.layers,look={wind,length:K.coat,strands:K.strands,sleek:K.sleek??1};o.material=coat(0,look);for(let i=1;i<=LAYERS;i++){const m=new T.SkinnedMesh(o.geometry,coat(i/LAYERS,look));m.bind(o.skeleton,o.bindMatrix);m.frustumCulled=false;m.receiveShadow=true;m.renderOrder=i;o.parent.add(m);shells.push(m)}}
-  const dark=groundShadow(field,sun,min(.035,P.thighL.y*.045));shadow=[];g.scene.traverse(o=>{if(o.isMesh&&o.visible&&['fur','antlers','hoof'].includes(o.name)){const m=o.isSkinnedMesh?new T.SkinnedMesh(o.geometry,dark):new T.Mesh(o.geometry,dark);if(m.isSkinnedMesh)m.bind(o.skeleton,o.bindMatrix);m.frustumCulled=false;m.renderOrder=-1;m.layers.set(SHADOW);shadow.push([o.parent,m])}});shadow=shadow.map(([p,m])=>(p.add(m),m))
+  const dark=groundShadow(field,sun,min(.035,P.thighL.y*.045));shadow=[];g.scene.traverse(o=>{if(o.isMesh&&o.visible&&['fur','antlers','hoof'].includes(o.name)){const m=o.isSkinnedMesh?new T.SkinnedMesh(o.geometry,dark):new T.Mesh(o.geometry,dark);if(m.isSkinnedMesh)m.bind(o.skeleton,o.bindMatrix);m.frustumCulled=false;m.renderOrder=-1;m.layers.set(SHADOW);shadow.push([o.parent,m])}});shadow=shadow.map(([p,m])=>(p.add(m),m));measured(g.scene)
   for(const [hind,names] of [[true,['thigh','shin','cannon','foot']],[false,['arm','fore','pastern','paw']]])for(const [k,s] of [['L',1],['R',-1]]){
    const n=names.map(q=>B[q+k]),r=names.map(q=>P[q+k]),toe=new T.Vector3(r[3].x,0,r[3].z+r[3].y*K.toe);legs.push({hind,s,n,r,toe,seg:[0,1,2].map(i=>r[i+1].clone().sub(r[i])),len:[0,1,2].map(i=>r[i+1].distanceTo(r[i])),ank:r[3].clone().sub(toe),x:0,y:0,z:0,sx:0,sy:0,sz:0,u:1,phi:0,swing:false,q:[0,1,2].map(()=>new T.Vector3()),c:new T.Vector3()})}
   height=P.thighL.y;b.tall=P.head.y;ready=true;if(b.present)place(b.x,b.z,b.angle)
@@ -55,6 +56,9 @@ export function beast(scene,kind,{ground:floor,open,mark,spray,sun,field,trees,s
  function place(x,z,angle=rand()*6.28){Object.assign(b,{x,z,angle,speed:0,turn:0,state:'idle',clock:0,until:1+rand()*4,goal:null,closest:99,phase:rand()});heading=angle;jump=0;cl=null;mood.alarm=0;for(const L of legs){world(L.toe,vf);L.x=vf.x;L.z=vf.z;L.y=ground(L.x,L.z);L.swing=false;L.u=1}body.y=ground(x,z);body.fresh=true}
  function go(state,until,goal=null){b.state=state;b.clock=0;b.until=until;b.goal=goal;plan=0}
  // How much room it can insist on here; pressed against a trunk it squeezes out instead of freezing.
+ // Closest the explorer and this animal ever come to each other, whichever of them is moving.
+ const berth=max(.5,.62*K.room*size)
+ const apart=(p,x0,z0)=>{const d0=hypot(x0-p.x,z0-p.z),dx=b.x-p.x,dz=b.z-p.z,d=hypot(dx,dz),keep=min(berth,d0);if(d>=keep)return;const k=keep/(d||1),x=p.x+dx*k,z=p.z+dz*k;if(d>.01&&open(x,z,.12)){b.x=x;b.z=z}else{b.x=x0;b.z=z0}}
  const fit=()=>{const r=K.room*size;for(const k of [1,.6,.35,.12])if(open(b.x,b.z,r*k))return r*k;return -1}
  // Looks along two dozen headings and takes the most open one near where it wants to go.
  function steer(want,far,px,pz,fear){
@@ -112,8 +116,9 @@ export function beast(scene,kind,{ground:floor,open,mark,spray,sun,field,trees,s
   // ---- travel ----
   const err=wrapAngle((want?heading:b.state==='alert'?facing(p):b.angle)-b.angle),quick=b.state==='flee'?3.4:1.5,rate=clamp(err*3,-quick,quick);b.turn=damp(b.turn,want||b.state==='alert'&&abs(err)>.5?rate:0,7,dt);b.angle=wrapAngle(b.angle+b.turn*dt)
   want*=max(.12,cos(min(1.5,abs(err))));b.speed=damp(b.speed,want,want>b.speed?(b.state==='flee'?2.6:2):3.2,dt);if(b.speed<.03&&!want)b.speed=0
-  let ju=0;if(b.state==='pounce'){ju=clamp((b.clock-.35)/.72,0,1);const k=ease(ju)*1.55;b.x=b.from[0]+sin(b.angle)*k;b.z=b.from[1]+cos(b.angle)*k}
+  const x0=b.x,z0=b.z;let ju=0;if(b.state==='pounce'){ju=clamp((b.clock-.35)/.72,0,1);const k=ease(ju)*1.55;b.x=b.from[0]+sin(b.angle)*k;b.z=b.from[1]+cos(b.angle)*k}
   else if(b.speed){const nx=b.x+sin(b.angle)*b.speed*dt,nz=b.z+cos(b.angle)*b.speed*dt,fits=fit(),room=min(fits,K.room*size*(b.state==='flee'&&b.distance<4?.42:.7));if(fits<0||open(nx,nz,room)){b.x=nx;b.z=nz}else{b.speed*=1-min(1,dt*9);plan=min(plan,.05);const e=.5;if(open(nx,b.z,room))b.x=nx;else if(open(b.x,nz,room))b.z=nz;void e}}
+  apart(p,x0,z0)
   step(dt,ju);if(!wrap.visible&&!seen(b.x,b.y,b.z,3*size)){return}
   draw(dt,t,p,false,ju)
  }
@@ -173,5 +178,5 @@ export function beast(scene,kind,{ground:floor,open,mark,spray,sun,field,trees,s
   const y=wrap.position.y+height*size;wrap.visible=seen(b.x,y,b.z,2.6*height*size+.4);if(!wrap.visible)return
   const far=seen.range(b.x,y,b.z)/(size*Math.sqrt(height/.8)),n=shells.length,every=far<11?1:far<20?2:far<38?4:0;if(every!==stand){stand=every;shells.forEach((m,i)=>m.visible=!!every&&(n-1-i)%every===0)}for(const m of shadow)m.visible=!trunk&&far<60
  }
- return {data:b,wrap,ready:loaded,update,legs,get rig(){return B},place(x,z,a){b.present=true;place(x,z,a)},leave(){b.present=false;wrap.visible=false},settle(area,home,range){b.area=area;b.home=home;b.range=range},blocks(u,v){return b.present&&K.room>.7&&b.state!=='climb'&&hypot(b.x-u,b.z-v)<.62*K.room*size},startle(x,z){if(b.present&&b.state!=='flee'&&b.state!=='climb'&&hypot(b.x-x,b.z-z)<4.5)go('flee',9)},go,think}
+ return {data:b,wrap,ready:loaded,update,legs,get rig(){return B},place(x,z,a){b.present=true;place(x,z,a)},leave(){b.present=false;wrap.visible=false},settle(area,home,range){b.area=area;b.home=home;b.range=range},blocks(u,v){return b.present&&b.state!=='climb'&&hypot(b.x-u,b.z-v)<berth},startle(x,z){if(b.present&&b.state!=='flee'&&b.state!=='climb'&&hypot(b.x-x,b.z-z)<4.5)go('flee',9)},go,think}
 }

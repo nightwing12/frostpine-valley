@@ -7,7 +7,7 @@ A small, peaceful winter playground in the browser. Open `index.html` directly (
 - **Tubing hills.** Meadow Hill is open from the start. Ride it five times to open Pine Ridge, then ride that five times to open Thunder Peak: longer, faster, with banked turns and jumps. Rides are remembered on the device.
 - **Snow angels.** The explorer takes off the backpack, lies back, sweeps and gets up. The shape is pressed by the actual limbs and stays behind.
 - **Snowballs and snowmen.** Scoop a snowball and throw it, or roll it. Past 26 cm across it is too heavy to throw. Stack three, then add a carrot, coal, stick arms and a top hat from the backpack.
-- **A forest trail** starts by the sign in the meadow and leads on foot to the other two hills. You can visit a locked hill, but not ride it yet.
+- **A forest trail** starts by the sign in the meadow and leads on foot to the other two hills. You can visit a locked hill, but not ride it yet. On foot there are no loading screens; only the menu uses them.
 - **A secret.** Something is hidden in the forest. The moose knows where.
 - **Animals.** Deer, elk, moose, foxes, squirrels, rabbits and a snowshoe hare wander, graze, listen and keep their distance. Cardinals, chickadees, blue jays and snow buntings flit about, a flock passes over now and then, and a snowy owl keeps watch.
 - **Photos.** Look closer to raise the camera, then take a picture. The album ticks off each kind of animal and keeps the photos in the browser on this device; nothing is uploaded.
@@ -45,6 +45,8 @@ Phones and tablets are detected and get touch controls plus `game.lite.js`, a li
 | `explorer.js`, `acts.js` | Rigged child: gait, foot contact, braids, whole-body actions, hands |
 | `snowfield.js` | Snow that can be pressed and piled up |
 | `runs.js`, `play.js` | Hills and riding; angels, snowballs, snowmen |
+| `links.js`, `door.js` | Paths that join the areas without a loading screen; the cabin's front door |
+| `moves.js` | Climbing out of snow, getting on and off the tube, opening the door |
 | `woods.js`, `cabin.js` | The forest and its trails; the cabin and hot chocolate |
 | `wildlife.js`, `bunny.js`, `fauna.js`, `fur.js` | Animals, rabbits, where each lives, their coats |
 | `birds.js`, `photo.js` | Birds and the owl, feather by feather; camera and album |

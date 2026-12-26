@@ -118,6 +118,11 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
   for(const m of men){for(const b of m.balls)b.mesh.visible=m.area===index;if(m.group)m.group.visible=m.area===index}for(const b of loose)b.mesh.visible=b.area===index;for(const s of splats)s.visible=s.area===index
   shadows()
  }
+ // Walking into the next area with a snowball in hand, or in front of you.
+ function cross(index,d){
+  const mine=ball;for(const b of mine?[mine,...flying]:flying){b.x+=d.x;b.z+=d.z;b.mesh.position.add(d);b.area=index}area=index
+  for(const m of men){for(const b of m.balls)b.mesh.visible=m.area===index;if(m.group)m.group.visible=m.area===index}for(const b of loose)b.mesh.visible=b.area===index;for(const s of splats)s.visible=s.area===index
+ }
  function drop(){ball.mesh.removeFromParent();ball=null;mode='none'}
 
  // ---- each frame, before the explorer is posed ----
@@ -255,5 +260,5 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
   const u=(actClock-ANGEL.sweepFrom)/ANGEL.sweep;if(u>0&&u<ANGEL.count&&Math.random()<.5){const k=Math.random()<.5?'L':'R',p=at('hand'+k),v=Math.sin(2*Math.PI*u)*(k==='L'?1:-1);spray.burst(p.x,height(p.x,p.z)+.02,p.z,L.x*v*.5-F.x*Math.abs(v)*.4,.4*Math.abs(v),L.z*v*.5-F.z*Math.abs(v)*.4,1,.25)}
  }
  function warm(){const group=new T.Group(),pack=rigged()?.pack;group.add(new T.Mesh(lump,packed),carrot(),coal(),stick(1),topHat());group.position.set(me.x,-40,me.z);group.traverse(o=>o.frustumCulled=false);scene.add(group);if(pack){pack.prop.position.set(0,-40,0);pack.prop.visible=true}return()=>{group.removeFromParent();if(pack)pack.prop.visible=pack.off}}
- return {warm,finished:FACE.length,update,settleBody,reset,angel,ballKey,rollKey,context,hintText,blocked:(x,z)=>mode==='roll'&&!act&&solid(x+F.x*(.29+ball.r),z+F.z*(.29+ball.r),ball.r*.8)||inside().some(m=>Math.hypot(m.x-x,m.z-z)<m.balls[0].r+.13)||loose.some(b=>b.area===area&&Math.hypot(b.x-x,b.z-z)<b.r+.12),get mode(){return mode},get area(){return area},get act(){return act},get clock(){return actClock},get ball(){return ball},men,loose,flying,splats,get busy(){return busy()}}
+ return {warm,finished:FACE.length,update,settleBody,reset,cross,angel,ballKey,rollKey,context,hintText,blocked:(x,z)=>mode==='roll'&&!act&&solid(x+F.x*(.29+ball.r),z+F.z*(.29+ball.r),ball.r*.8)||inside().some(m=>Math.hypot(m.x-x,m.z-z)<m.balls[0].r+.13)||loose.some(b=>b.area===area&&Math.hypot(b.x-x,b.z-z)<b.r+.12),get mode(){return mode},get area(){return area},get act(){return act},get clock(){return actClock},get ball(){return ball},men,loose,flying,splats,get busy(){return busy()}}
 }

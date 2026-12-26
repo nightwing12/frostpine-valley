@@ -147,6 +147,7 @@ export function child(scene){
   gamepad()
   if(state.model==='rigged'){rigged.pose(first?{...s,snap:true}:s);first=false}else classic(s)
  }
+ pose.shift=d=>{rigged?.shift(d);for(const l of limbs)if(l.lock){l.lock[0]+=d.x;l.lock[1]+=d.z}}
  pose.state=state;pose.rigged=()=>rigged;pose.root=()=>state.model==='rigged'?rigged.wrap:root
  return pose
  function classic({x,y,z,vx,vz,ice,drift,ride,slope,dt,t,yaw,snap,sample,stamp,sink,climb}){
