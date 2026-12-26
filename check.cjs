@@ -149,6 +149,17 @@ const parts={
   const all=Object.values(r);assert.ok(all.length>=5,'animals are out '+JSON.stringify(r));for(const a of all){assert.equal(a.bad,0);assert.ok(a.near>.45,'nobody walks through an animal '+JSON.stringify(r))}
   return Object.entries(r).map(([k,a])=>k+' '+a.near).join(', ')
  },
+ // Chased hard, then left alone: no joint may snap from one frame to the next, planted feet stay put and legs reach the snow.
+ async gaits(page){
+  const r=await page.evaluate(async()=>{quiet();const g=frostpine,out={};await g.wild.ready;g.arrive({...g.TRAILS[0][1]});step()
+   for(const name of ['buck','elk','moose','fox']){const b=g.wild[name],d=b.data,s=g.get(),T=d.tall*b.wrap.scale.x;d.guide=null;b.place(s.x,s.z-6,0);const o=out[name]={snap:0,slip:0,short:0,top:0,steps:0,run:0},prev={},spin={};let t=1000,ran=0
+    for(let i=0;i<900;i++){const chase=i>60&&i<420,q={x:chase?d.x-Math.sin(d.angle)*4:d.x+200,z:chase?d.z-Math.cos(d.angle)*4:d.z,v:chase?4:0},was=b.legs.map(L=>[L.x,L.z,L.swing]);b.update(1/60,t+=1000/60,q);b.wrap.visible=true;o.top=Math.max(o.top,d.speed);if(d.state==='pounce')continue;if(d.gait==='gallop'||d.speed>3)ran++
+     b.legs.forEach((L,j)=>{if(!L.swing&&!was[j][2])o.slip=Math.max(o.slip,Math.hypot(L.x-was[j][0],L.z-was[j][1]));if(j===0&&L.swing&&!was[j][2]&&d.speed>3)o.steps++;o.short=Math.max(o.short,L.gap/d.tall)
+      L.n.forEach(n=>{const k=n.name,p=prev[k];if(p){const w=p.clone().invert().premultiply(n.mq);if(w.w<0)w.set(-w.x,-w.y,-w.z,-w.w);const a=2*Math.acos(Math.min(1,w.w))*57.3,l=Math.hypot(w.x,w.y,w.z)||1,v=[w.x/l*a,w.y/l*a,w.z/l*a],u=spin[k];if(u&&i>5)o.snap=Math.max(o.snap,Math.hypot(v[0]-u[0],v[1]-u[1],v[2]-u[2]));spin[k]=v}prev[k]=(p||n.mq.clone()).copy(n.mq)})})}
+    o.run=ran/60;for(const k in o)o[k]=+o[k].toFixed(3)}return out})
+  for(const [k,a] of Object.entries(r)){assert.ok(a.top>4&&a.run>1.5,k+' runs away '+JSON.stringify(r));assert.ok(a.snap<(k==='fox'?85:48),k+' moves without snapping '+JSON.stringify(r));assert.ok(a.slip<.001,k+' feet do not slide');assert.ok(a.short<(k==='fox'?.4:.25),k+' legs reach '+JSON.stringify(r));const beat=a.steps/a.run;assert.ok(beat>(k==='fox'?2:1.1)&&beat<4.5,k+' strides at a natural pace '+beat.toFixed(2))}
+  return Object.entries(r).map(([k,a])=>k+' '+a.snap.toFixed(0)+'\u00b0 '+(a.steps/a.run).toFixed(1)+'/s').join(', ')
+ },
  async birds(page){
   const r=await page.evaluate(()=>{quiet();const g=frostpine,f=g.flight,out={};g.arrive({...g.TRAILS[0][1]});step();const run=(n,h)=>{for(let i=0;i<n;i++){h?.();now-=50-1000/30;step()}}
    out.out=f.all.filter(b=>b.state!=='away').length;const flew=new Set();run(1500,()=>f.all.forEach(b=>b.state==='fly'&&flew.add(b)));out.flew=flew.size;out.low=Math.min(...f.all.filter(b=>b.state==='perch').map(b=>b.p.y-g.runs.height(b.p.x,b.p.z)))
