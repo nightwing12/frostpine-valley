@@ -146,7 +146,9 @@ export function snowfield(renderer,scene,base){
  // Falling snow slowly fills every hollow: a few rows at a time, all of them in about a second.
  let row=0;function fill(dt,rate){if(!(rate>0))return;const n=LITE?12:16,k=Math.exp(-rate*dt*N/n);for(let j=0;j<n;j++){const r=((row+j)%N)*N;for(let i=r;i<r+N;i++){const v=depth[i];if(v!==0)depth[i]=Math.abs(v)<.0008?0:v*k}}dirtyLo=Math.min(dirtyLo,row);dirtyHi=Math.max(dirtyHi,Math.min(N-1,row+n-1));row=(row+n)%N}
  const read=(x,z)=>{const i=Math.round(x/CELL),j=Math.round(z/CELL);return Math.abs(i-ci)<N/2&&Math.abs(j-cj)<N/2?depth[mod(j,N)*N+mod(i,N)]:0}
- return {uniforms,fill,press,boot,follow,flush,land,use,warm,carry,clear,read,patch,dress}
+ // Whether the memory reaches this far: always a little beyond where prints can be seen.
+ const covers=(x,z)=>Math.abs(x/CELL-ci)<N/2-24&&Math.abs(z/CELL-cj)<N/2-24
+ return {uniforms,covers,fill,press,boot,follow,flush,land,use,warm,carry,clear,read,patch,dress}
 }
 
 // A tight sun-aligned silhouette of the explorer, projected on the snow as a soft moving shadow.

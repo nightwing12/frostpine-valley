@@ -5,14 +5,15 @@ export const SUN_DIR=new T.Vector3(-.62,.47,-.70).normalize()
 const S=`vec3(${SUN_DIR.toArray().map(v=>v.toFixed(5))})`
 // Values every material can read, whatever it is made of: haze and glow of the air, how light it is for things that
 // are only pictures, and two warm lamps (the lantern, the chalet's windows). hours.js moves them.
-export const GLOBAL={uHaze:{value:new T.Vector3(.397,.578,.838)},uAirGlow:{value:new T.Vector3(1,.66,.34)},uLit:{value:new T.Vector3(1,1,1)},uThick:{value:1},uMood:{value:new T.Vector3()},uLampA:{value:new T.Vector4()},uLampB:{value:new T.Vector4()},uShadeFar:{value:new T.Vector2(1e5,2e5)}}
+export const GLOBAL={uHaze:{value:new T.Vector3(.397,.578,.838)},uAirGlow:{value:new T.Vector3(1,.66,.34)},uLit:{value:new T.Vector3(1,1,1)},uThick:{value:1},uMood:{value:new T.Vector3()},uLampA:{value:new T.Vector4()},uLampB:{value:new T.Vector4()},uDen:{value:new T.Vector3()},uShadeFar:{value:new T.Vector2(1e5,2e5)}}
 {const own=Symbol('compile'),wrap=Symbol('wrapped');Object.defineProperty(T.Material.prototype,'onBeforeCompile',{configurable:true,set(f){this[own]=f;this[wrap]=(s,r)=>{Object.assign(s.uniforms,GLOBAL);f.call(this,s,r)}},get(){return this[wrap]??=s=>{Object.assign(s.uniforms,GLOBAL)}}});T.Material.prototype.customProgramCacheKey=function(){return String(this[own]||'')}}
-T.ShaderChunk.common+='\nuniform vec3 uHaze,uAirGlow,uLit;uniform vec4 uLampA,uLampB;uniform float uThick;uniform vec2 uShadeFar;\n'
+T.ShaderChunk.common+='\nuniform vec3 uHaze,uAirGlow,uLit;uniform vec4 uLampA,uLampB;uniform vec3 uDen;uniform float uThick;uniform vec2 uShadeFar;\n'
 // On the long hills shadows only reach so far. They thin out with distance from the eye, never at the edge of the map,
 // so nothing changes when the map moves along with the tube.
 T.ShaderChunk.lights_fragment_begin=T.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= \( directLight\.visible && receiveShadow \) \? )(getShadow\( directionalShadowMap[^;]*?\) )(: 1\.0;)/,(_,a,b,c)=>a+'mix('+b+',.80,smoothstep(uShadeFar.x,uShadeFar.y,length(vViewPosition))) '+c)
 T.ShaderChunk.lights_fragment_end+=`
  {vec4 lamp=uLampA;for(int i=0;i<2;i++){if(lamp.w>.001){vec3 q=(viewMatrix*vec4(lamp.xyz,1.)).xyz+vViewPosition;float d=length(q),reach=i==0?9.:17.,k=clamp(1.-pow(d/reach,4.),0.,1.);
+  if(i==1&&uDen.z>0.){vec3 o=(vec4(-q,0.)*viewMatrix).xyz;float v=dot(o.xz,uDen.xy),u=dot(o.xz,vec2(uDen.y,-uDen.x));k*=max(1.-smoothstep(.94,1.06,length(vec3(u/4.7,v/4.4,max(o.y,0.)/1.7))),.55*smoothstep(1.,3.,v)*(1.-smoothstep(.28,.52,abs(u)/max(v,.1)))*step(o.y,.6));}
   reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.50,.17)*lamp.w*k*k*(max(dot(normal,q/max(d,.01)),0.)*.8+.2)/(d*d+(i==0?.85:3.));}lamp=uLampB;}}
 `
 // Haze: thicker with distance, blue away from the sun and golden towards it. Every material picks this up.

@@ -8,6 +8,7 @@ import {deep,heap,drifts,pockets} from './drifts.js'
 import {lantern} from './lantern.js'
 import {puppy} from './dog.js'
 import {yeti,rockAt} from './yeti.js'
+import {tracks} from './tracks.js'
 import {skating,fort} from './fun.js'
 import {wardrobe} from './wardrobe.js'
 import {finds} from './finds.js'
@@ -145,6 +146,7 @@ import {fauna} from './fauna.js'
 import {SHADOW} from './fur.js'
 import {snowPlay} from './play.js'
 const field=snowfield(r,scene,snow)
+const traces=tracks(scene,{field,height:(u,v)=>sample.cover(u,v)});traces.enter(0)
 field.land('valley',valley,110,110,300,300,-55,-55);field.use('valley')
 const PACK=.034           // how far a boot sinks into settled snow
 function stamp(x,z,angle){
@@ -152,7 +154,7 @@ function stamp(x,z,angle){
  if(indoors())return
  if(pond(x,z)<1.02||porch(x,z))return
  if(deep(x,z)<.97){const s=sin(angle),c=cos(angle);field.press(x+s*.1,z+c*.1,x-s*.08,z-c*.08,.085,.075,.30,{edge:.05,rim:.05,pile:.32,cap:.085,dirX:-s,dirZ:-c});return}
- field.boot(x,z,angle,PACK+.008)
+ field.boot(x,z,angle,PACK+.008);traces.add('boot',x,z,angle+PI,{deep:PACK+.008,pressed:true})
 }
 const indoors=()=>runs?.current===4,den=()=>runs.scenery().room
 // The chalet's wooden doorstep.
@@ -188,14 +190,14 @@ function powder(dt,pad){
 function reset(top=false){boarding=null;selfie.stop();body?.stop();parked=null;const run=runs?.enter(top?choice:0)||RUNS[0];play?.reset(top?choice:0);if(runs)trees=runs.trees()||valleyTrees;wild?.enter(runs.current);stuck=escaped=pressing=false;buriedFor=climb=sink=0;snap=true;x=top?run.start[0]:0;z=top?run.start[1]:17;yaw=top?PI:0;pitch=top?-.34:-.18;vx=vz=0;ride=false;eye=height(x,z)+1.19;sway=0;if(wild)settleBirds();dog?.enter(x,z,yaw,indoors())}
 // Walk through to the next area behind a short white-out.
 let between=0;const veil=document.createElement('div');veil.style.cssText='position:absolute;inset:0;background:#e6eff8;opacity:0;pointer-events:none;transition:opacity .32s;display:grid;place-items:center;font:500 22px Georgia,serif;color:#173f63;text-align:center;padding:30px';document.body.append(veil)
-function arrive(p){boarding=null;selfie.stop();body.stop();parked=null;runs.enter(p.to);play.reset(p.to);trees=runs.trees()||valleyTrees;wild.enter(p.to);stuck=escaped=pressing=ride=false;buriedFor=climb=sink=0;snap=true;[x,z,yaw]=p.arrive;pitch=-.12;vx=vz=0;eye=height(x,z)+1.19;sway=0;const first=p.to===5&&runs.discover();if(RUNS[p.to]&&runs.unlocked(p.to))choice=p.to;dog.enter(x,z,yaw,indoors());hunt?.enter(runs.current);yard.enter(runs.current);big?.enter(runs.current,[x,z],sight);skate.stop();settleBirds();toast(first?'🎉 You discovered Moose Mountain! The wildest ride of them all is yours':p.say,first?9:4.2);show3();show()}
+function arrive(p){boarding=null;selfie.stop();body.stop();parked=null;runs.enter(p.to);play.reset(p.to);trees=runs.trees()||valleyTrees;wild.enter(p.to);stuck=escaped=pressing=ride=false;buriedFor=climb=sink=0;snap=true;[x,z,yaw]=p.arrive;pitch=-.12;vx=vz=0;eye=height(x,z)+1.19;sway=0;const first=p.to===5&&runs.discover();if(RUNS[p.to]&&runs.unlocked(p.to))choice=p.to;dog.enter(x,z,yaw,indoors());hunt?.enter(runs.current);yard.enter(runs.current);traces.enter(runs.current);big?.enter(runs.current,[x,z],clear);skate.stop();settleBirds();toast(first?'🎉 You discovered Moose Mountain! The wildest ride of them all is yours':p.say,first?9:4.2);show3();show()}
 function travel(p){if(between||ride)return;between=1;veil.textContent=p.to===4?'Stamping the snow off your boots…':p.to===5?'Squeezing between the trees…':'On the way…';veil.style.opacity=1;setTimeout(async()=>{between=2;arrive(p);await new Promise(f=>setTimeout(f,60));for(let i=0;i<60&&scans.some(t=>!t.image);i++)await new Promise(f=>setTimeout(f,25));try{await Promise.race([r.compileAsync(scene,cam),new Promise(f=>setTimeout(f,9000))])}catch{}between=0;requestAnimationFrame(()=>veil.style.opacity=0)},340)}
 // On foot there is no white-out: the two areas share a lane, and in the middle of it the child, the camera,
 // the footprints and any snowball move from one copy to the other between two frames.
 const moved3=new T.Vector3()
 function cross({to,move:[dx,dy,dz]}){
  const d=moved3.set(dx,dy,dz);runs.enter(to,[dx,dy,dz]);field.carry(dx,dz);x+=dx;z+=dz;eye+=dy;hipHeight+=dy;cam.position.add(d);cam.updateMatrixWorld();fall.userData.previous?.add(d);field.follow(x,z)
- pose.shift(d);dog.shift(d);play.cross(to,d);spray.shift(d);air.shift(d);trees=runs.trees()||valleyTrees;hunt.enter(to);yard.enter(to);big.enter(to,[x,z],sight);relight();wild.enter(to);choice=RUNS[to]&&runs.unlocked(to)?to:choice;flight.enter(roosts(),runs.scenery().seats||valleySeats,x,z,d)
+ pose.shift(d);dog.shift(d);play.cross(to,d);spray.shift(d);air.shift(d);trees=runs.trees()||valleyTrees;traces.enter(to,d);hunt.enter(to);yard.enter(to);big.enter(to,[x,z],clear);relight();wild.enter(to);choice=RUNS[to]&&runs.unlocked(to)?to:choice;flight.enter(roosts(),runs.scenery().seats||valleySeats,x,z,d)
  if(to===5&&runs.discover()){choice=5;toast('🎉 You discovered Moose Mountain! The wildest ride of them all is yours',9)}show()
 }
 // Gets the next area ready, a few milliseconds a frame, while the child walks towards it.
@@ -242,7 +244,7 @@ let inside=false;function relight(on=inside){
  // Outside, the hour and the weather decide; in the chalet it is the fire, the lamps and whatever comes through the windows.
  const n=when.now,l=when.sun,g=GLOBAL.uLit.value;if(on){film.exposure=1.12+.25*n.night;film.warm=.25;sun.color.setRGB(...l.color);sun.intensity=5*l.power/5.6;ambient.color.setRGB(.456,.631,1);ambient.groundColor.setRGB(.456,.521,.645);ambient.intensity=1.05-.62*n.night;scene.environmentIntensity=.30+.25*n.night}
  else{film.exposure=n.exposure;film.warm=0;sun.color.setRGB(...l.color);sun.intensity=l.power;ambient.color.setRGB(...n.up);ambient.groundColor.setRGB(...n.down);ambient.intensity=when.fill;scene.environmentIntensity=n.bounce}
- film.sunny=(1-n.night)*(1-n.cloud);film.night=n.night;const k=v=>Math.pow(v,.62);for(const m of dusted)m.color.setRGB(k(g.x),k(g.y),k(g.z));for(const m of panes)m.color.copy(m.userData.day??=m.color.clone()).multiply(tintOf.setRGB(g.x,g.y,g.z));GLOBAL.uLampB.value.set(-10,1.75,-11,on?0:5.5*n.night+1.6*n.sunset)
+ film.sunny=(1-n.night)*(1-n.cloud);film.night=n.night;const k=v=>Math.pow(v,.62);for(const m of dusted)m.color.setRGB(k(g.x),k(g.y),k(g.z));for(const m of panes)m.color.copy(m.userData.day??=m.color.clone()).multiply(tintOf.setRGB(g.x,g.y,g.z));GLOBAL.uDen.value.z=0;GLOBAL.uLampB.value.set(-10,1.75,-11,on?0:5.5*n.night+1.6*n.sunset)
 }
 const dusted=[],panes=[],tintOf=new T.Color()
 function daylight(on){const c=sun.shadow.camera,k=on?7:50;Object.assign(c,{left:-k,right:k,top:k,bottom:-k});c.updateProjectionMatrix();sun.shadow.normalBias=on?.012:.035;sky.visible=fall.visible=field.patch.visible=!on;relight(on);r.shadowMap.autoUpdate=on;r.shadowMap.needsUpdate=true;contact.material.opacity=.64;if(on){sun.position.set(2200-7,9.5,14);sun.target.position.set(2200,.4,1);sun.target.updateMatrixWorld()}}
@@ -262,7 +264,7 @@ function glimpse(to,view){
 const SUN=sun.position.clone(),door=doorway({scene,render:glimpse,ready:to=>ready.has(to),leaves:a=>a?runs.scenery().room?.leaf:frontDoor})
 function threshold(){
  const from=runs.current,to=OTHER[from],y0=sample.cover(x,z);let [dx,dz]=door.move(from);runs.enter(to);const o=DOOR[to],deep=(z+dz-o.z)*o.out;x+=dx;if(deep<-.14)dz+=(-.14-deep)*o.out;z+=dz;const dy=sample.cover(x,z)-y0,d=moved3.set(dx,dy,dz);eye+=dy;hipHeight+=dy;cam.position.add(d);cam.updateMatrixWorld();fall.userData.previous?.add(d);field.follow(x,z)
- pose.shift(d);play.reset(to);trees=runs.trees()||valleyTrees;wild.enter(to);settleBirds();dog.enter(x,z,yaw,indoors());hunt.enter(to);yard.enter(to);big.enter(to,[x,z],sight);relight();skate.stop();show3();if(to===0)choice=0;lighting();door.passed(to);show()
+ pose.shift(d);play.reset(to);trees=runs.trees()||valleyTrees;wild.enter(to);settleBirds();dog.enter(x,z,yaw,indoors());traces.enter(to);hunt.enter(to);yard.enter(to);big.enter(to,[x,z],clear);relight();skate.stop();show3();if(to===0)choice=0;lighting();door.passed(to);show()
 }
 const toCabin=()=>{if(!ride&&!indoors())travel(TRAILS[0][0])}
 const toForest=()=>{if(!ride&&runs.current!==3)travel(TRAILS[0][1])}
@@ -428,8 +430,15 @@ const TUBE=.76              // child sized: about 1.1 m across
 const meadow=(u,v)=>pond(u,v)>1.12&&deep(u,v)>1.1&&!(abs(u+10)<5&&abs(v+15)<3.8)&&u>-24&&u<24&&v>-26&&v<24&&!(u>1.5&&v<-3)&&!valleyTrees.some(([X,Z])=>hypot(X-u,Z-v)<.75)&&!play?.blocked(u,v)
 // Room for something of radius q to stand: no ice, buildings, trunks or tubing lanes.
 const buckets=new WeakMap();function trunks(u,v,q){const list=trees;let g=buckets.get(list);if(!g){g=new Map();for(const t of list){const k=Math.floor(t[0]/4)+','+Math.floor(t[1]/4);g.get(k)?.push(t)||g.set(k,[t])}buckets.set(list,g)}const a=Math.floor(u/4),b=Math.floor(v/4);for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(const t of g.get(i+','+j)||[])if(hypot(t[0]-u,t[1]-v)<q+.22)return true;return false}
+// Everything a large body must go round.
+const bulk=(u,v,q)=>{
+ if(trunks(u,v,q-.12)||yard.blocked(u,v,q)||yard.post(u,v,q)||pond(u,v)<1+q*.1&&!runs.current)return true
+ for(const m of play.men)if(m.area===runs.current&&hypot(m.x-u,m.z-v)<m.balls[0].r+q)return true;for(const b of play.loose)if(b.area===runs.current&&hypot(b.x-u,b.z-v)<b.r+q)return true
+ if(tube.visible&&hypot(tube.position.x-u,tube.position.z-v)<.58+q)return true
+ if(!runs.current&&abs(u+10)<4.15+q&&abs(v+15)<2.75+q)return true
+ const [a,b,c,d]=runs.bounds();return u<a+q||u>b-q||v<c+q||v>d-q}
 // Where the yeti may turn up: places people walk past.
-const sight=(u,v,q)=>room(u,v,q)&&(runs.current===0?hypot(u,v)<25:runs.current!==3||offTrail(u,v)<9);let big=null;const room=(u,v,q)=>{if(big?.blocked(u,v,q))return false;
+const sight=(u,v,q)=>room(u,v,q)&&(runs.current===0?hypot(u,v)<25:runs.current!==3||offTrail(u,v)<9);const clear=(u,v,q)=>sight(u,v,q)&&!bulk(u,v,q);let big=null;const room=(u,v,q)=>{if(big&&(big.blocked(u,v,q)||big.body(u,v,q*.5)))return false;
  if(trunks(u,v,q)||play?.blocked(u,v))return false;const i=runs.current
  if(i===0)return pond(u,v)>1+.1*q+.06&&deep(u,v)>1.04&&!(abs(u+10)<4.4+q&&abs(v+15)<3.2+q)&&hypot(u,v)<44&&reach(0,u,v)>24&&!(u>1&&u<27&&v<-3)
  return runs.roam(u,v,q)}
@@ -447,20 +456,22 @@ wild.enter(0)
 // The dog goes nearly everywhere the child does: through deep snow, over the pond, into the cabin, but not through walls or trunks.
 const dog=puppy(scene,{bed:[2200.66,-.62,.05],field,spray,sun:sun.position.clone(),seen,trees:()=>trees,depth:(u,v)=>deep(u,v),mark(K,u,v,a,size){if(indoors()||pond(u,v)<1.02||porch(u,v))return;const s=sin(a),c=cos(a);field.press(u-s*.012,v-c*.012,u+s*.02,v+c*.02,.030,.026,.030,{edge:.016,rim:.022,pile:.4,cap:.02})},
  ground:(u,v)=>pond(u,v)<1?-.055:sample.cover(u,v)-(indoors()||porch(u,v)?0:.015),say(kind,b){const dx=b.x-cam.position.x,dz=b.z-cam.position.z,d=hypot(dx,dz)||1;kind==='crunch'?sound.crunch(d):sound.call(kind,d,(dx*cos(yaw)-dz*sin(yaw))/d)},
- open(u,v,q){if(indoors())return abs(u-2200)<4.1&&abs(v)<2.8&&!den().solid(u,v);const [a,b,c,d]=runs.bounds();return !trunks(u,v,q)&&!play?.blocked(u,v)&&!yard.blocked(u,v,q*.6)&&!big?.blocked(u,v,q)&&!(abs(u+10)<4.4+q&&abs(v+15)<3.0+q)&&(within(runs.current,u,v)||u>a&&u<b&&v>c&&v<d)&&!(tube.visible&&!ride&&hypot(u-tube.position.x,v-tube.position.z)<.7)}})
+ open(u,v,q){if(indoors())return abs(u-2200)<4.1&&abs(v)<2.8&&!den().solid(u,v);const [a,b,c,d]=runs.bounds();return !trunks(u,v,q)&&!play?.blocked(u,v)&&!yard.blocked(u,v,q*.6)&&!big?.blocked(u,v,q)&&!big?.body(u,v,-.08)&&!(abs(u+10)<4.4+q&&abs(v+15)<3.0+q)&&(within(runs.current,u,v)||u>a&&u<b&&v>c&&v<d)&&!(tube.visible&&!ride&&hypot(u-tube.position.x,v-tube.position.z)<.7)}})
 const cabinShelf=[2199.36,1.62,-2.30]
-var hunt=finds(scene,{trees:()=>trees,height,room,field,toast,sound,cabinSpot:cabinShelf,changed:()=>closet.refresh(),start:a=>a===0?[0,15]:a===3?[1700,84]:RUNS[a]?RUNS[a].start:[0,0]})
+var hunt=finds(scene,{tracks:traces,trees:()=>trees,height,room,field,toast,sound,cabinSpot:cabinShelf,changed:()=>closet.refresh(),start:a=>a===0?[0,15]:a===3?[1700,84]:RUNS[a]?RUNS[a].start:[0,0]})
 hunt.enter(0)
 // Clothes: a third button beside Girl and Boy.
 const closet=wardrobe({count:()=>hunt.count,who:()=>document.querySelector('#picker [data-id=boy]').getAttribute('aria-pressed')==='true'?'boy':'girl',changed:()=>{pose.dress();dog.collar(closet.collar)}})
 {const b=document.createElement('button');b.textContent='👕';b.title='Clothes';b.setAttribute('aria-label','Clothes');b.onclick=()=>{b.blur();if(!ride&&!stuck&&!boarding&&!selfie.on){keys={};closet.show(!closet.open);if(closet.open)document.documentElement.classList.remove('open')}};document.querySelector('#picker').append(b)
  for(const q of document.querySelectorAll('#picker [data-id]'))q.addEventListener('click',()=>closet.refresh())}
 pose.wear(closet.outfit);dog.ready.then(()=>dog.collar(closet.collar))
-big=yeti(scene,{height,noise,field,spray,sun:sun.position.clone(),seen,toast,sound});big.enter(0,[x,z],sight)
+big=yeti(scene,{height:(u,v)=>sample.cover(u,v),noise,field,spray,tracks:traces,sun:sun.position.clone(),seen,toast,sound});big.enter(0,[x,z],clear)
 const lap={position:tube.position,quaternion:tube.quaternion,lift:.11,ahead:-.30}
 function walkies(dt,t){
  if(tricks&&(ride||stuck||selfie.on||peek>.3||closet.open||between||hypot(vx,vz)>.45||hypot(dog.data.x-x,dog.data.z-z)>6))training(false)
- big.update(dt,t,{x,z,yaw,angle:pose.state.model==='rigged'?pose.rigged().angle:0,selfie:selfie.on,pose:selfie.pose,beside:innerHeight>innerWidth?.36:.62,camera:peek>.4,room,firm:(u,v)=>pond(u,v)<1.02||porch(u,v)?()=>{}:null,open:(u,v,q=.45)=>!trunks(u,v,q)&&!rockAt(u,v,0,.4),cx:cam.position.x,cy:cam.position.y,cz:cam.position.z,top:mouth.y+.24})
+ big.update(dt,t,{x,z,yaw,angle:pose.state.model==='rigged'?pose.rigged().angle:0,selfie:selfie.on,pose:selfie.pose,beside:innerHeight>innerWidth?.36:.62,camera:peek>.4,cx:cam.position.x,cy:cam.position.y,cz:cam.position.z,top:mouth.y+.24,room:clear,bulk,dog:dog.data.present&&!dog.data.hold?dog.data:null,
+  sight:(u,v)=>!RUNS[runs.current]||!runs.current||abs(u-runs.run.cx(v))>runs.run.half+.6,firm:(u,v)=>pond(u,v)<1.02||porch(u,v)})
+ traces.update(dt,when.now.fill);traces.show(!indoors())
  hunt.update(dt,t,x,z,eye-1.19,ride||between);if(closet.open&&(ride||selfie.on||hypot(vx,vz)>.9))closet.show(false)
  const g=pose.state.model==='rigged'&&pose.rigged();dog.update(dt,t,{x,z,v:hypot(vx,vz),yaw,angle:g?.angle||0,inside:indoors(),still:!!(play.act||doing.lock||doing.act||peek>.3||own?.act),ride:ride&&!(own?.act)?lap:null,selfie:selfie.on,shoulder:innerHeight>innerWidth?.42:.76,throwing:play.flying.at(-1)||null,wild:indoors()||ride?[]:wild.beasts.filter(b=>b.data.present&&b.wrap.visible&&b.data.kind!=='squirrel').map(b=>b.data)})
 }
@@ -476,7 +487,7 @@ const settleBirds=()=>flight.enter(runs.current===4?[]:roosts(),runs.current===4
 const yard=fort(scene,{height,field,spray,noise,toast,sound,shadows:()=>r.shadowMap.needsUpdate=true}),skate=skating(scene,{spray,toast,sound,rig:()=>pose.state.model==='rigged'?pose.rigged():null})
 play=snowPlay(scene,{field,spray,rigged:()=>pose.state.model==='rigged'?pose.rigged():null,height,pond,deep,trees:()=>trees,cabin:[4.05,2.65,3.1],noise,toast,shadows:()=>r.shadowMap.needsUpdate=true,startle:(u,v)=>wild.startle(u,v),sound,extra:{struck:p=>yard.struck(p),aim:v=>yard.aim(v),wall:(u,v,p)=>yard.blocked(u,v,p),quick:()=>!!yard.game}})
 yard.enter(0)
-settleBirds();dog.enter(x,z,yaw,indoors());hunt?.enter(runs.current);yard.enter(runs.current);big?.enter(runs.current,[x,z],sight);skate.stop()
+settleBirds();dog.enter(x,z,yaw,indoors());hunt?.enter(runs.current);yard.enter(runs.current);traces.enter(runs.current);big?.enter(runs.current,[x,z],clear);skate.stop()
 // Animals call now and then from where they are; one that notices the child sounds the alarm, and running hooves are heard.
 let callIn=4;const mood=new WeakMap(),beat=new WeakMap();function voices(dt){
  const from=(u,v)=>{const dx=u-cam.position.x,dz=v-cam.position.z,d=hypot(dx,dz)||1;return [d,(dx*cos(yaw)-dz*sin(yaw))/d]}
@@ -594,7 +605,7 @@ const pivot=eye-.24+.47*seated-sink*.32
 let distance=T.MathUtils.lerp(indoors()?2.35:3.0,3.9,seated)*zoom
 for(let d=.3;d<=distance;d+=.15){
  const cx=x+sin(yaw)*cos(pitch)*d,cz=z+cos(yaw)*cos(pitch)*d
- if(indoors()&&(abs(cx-2200)>4.35||abs(cz)>3.15||cz<-2.55&&abs(cx-2200)<1.15||pivot-sin(pitch)*d>2.62)||height(cx,cz)>pivot-sin(pitch)*d-.16||(abs(cx+10)<4.2&&abs(cz+15)<3.45&&!(abs(cx+10)<.9&&cz>-12.2))||trees.some(([tx,tz])=>abs(tx-cx)<.46&&abs(tz-cz)<.46)||runs.current===3&&rockAt(cx,cz,pivot-sin(pitch)*d-big.home.y0,.22)){distance=Math.max(.7,d-.16);break}
+ if(indoors()&&(abs(cx-2200)>4.35||abs(cz)>3.15||cz<-2.55&&abs(cx-2200)<1.15||pivot-sin(pitch)*d>2.62)||height(cx,cz)>pivot-sin(pitch)*d-.16||(abs(cx+10)<4.2&&abs(cz+15)<3.45&&!(abs(cx+10)<.9&&cz>-12.2))||trees.some(([tx,tz])=>abs(tx-cx)<.46&&abs(tz-cz)<.46)||runs.current===3&&rockAt(cx,cz,Math.max(.23,pivot-sin(pitch)*d-big.home.y0),.24)){distance=Math.max(.7,d-.16);break}
 }
 distance=Math.max(.7,distance);
 // While choosing clothes the camera comes round to the front.
@@ -701,5 +712,5 @@ if(tour)started.then(()=>{
 })
 
 // Read-only hooks for the automated checks, plus direct placement when ?debug is present.
-window.frostpine={training,touched,tricks:()=>tricks,big,turnTo(a,b=pitch){yaw=a;pitch=b},yard,skate,hunt,closet,when,lamp,dog,relight,selfie,takeSelfie,drifts,deep,film,sound,tube,camera:cam,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
+window.frostpine={traces,bulk,training,touched,tricks:()=>tricks,big,turnTo(a,b=pitch){yaw=a;pitch=b},yard,skate,hunt,closet,when,lamp,dog,relight,selfie,takeSelfie,drifts,deep,film,sound,tube,camera:cam,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
  ...(new URLSearchParams(location.search).has('debug')?{place(nx,nz,ny=0,np=-.18){reset();x=nx;z=nz;yaw=ny;pitch=np;eye=height(x,z)+1.19},stand(nx,nz,ny=yaw){x=nx;z=nz;yaw=ny;vx=vz=0},look(ny,np=pitch){yaw=ny;pitch=np},cam,zoom(v){zoom=v}}:{})}

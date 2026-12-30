@@ -129,5 +129,5 @@ export function fort(scene,{height,field,spray,noise,toast,sound,shadows,sky}){
   const fall=[];for(let r=1;r<4;r++)for(const b of blocks)if(b.r===r&&b.on>.5){const under=blocks.filter(q=>q.r===r-1&&q.on>.5&&hypot(q.x-b.x,q.z-b.z)<b.s[0]*.80);if(!under.length||under.length<2&&random()<.45){b.on=0;b.gone=true;fall.push(b)}}
   const piece=b=>({p:new T.Vector3(b.x,top(b),b.z),r:.19});wreck.wall(hit.map(piece),fall.map(piece),s.vx,s.vz);lay();if(game)finish(true);return min(1,hit.length/7)}
  function pop(text){const e=document.createElement('div');e.className='pop';e.textContent=text;document.body.append(e);setTimeout(()=>e.remove(),900)}
- return {enter,hint,use,update,aim,struck,crash,blocked:(u,v,pad=0)=>area===0&&stage>0&&within(u,v,pad,b=>b.r===0),get stage(){return stage},set stage(n){stage=n;enter(area)},get game(){return game},get best(){return best},get busy(){return !!work},targets,group}
+ return {enter,hint,use,update,aim,struck,crash,post:(u,v,q)=>area===0&&(hypot(u-end[0],v-end[1])<.08+q||targets.some(t=>t.up>.05&&hypot(t.x-u,t.z-v)<.35+q)),blocked:(u,v,pad=0)=>area===0&&stage>0&&within(u,v,pad,b=>b.r===0),get stage(){return stage},set stage(n){stage=n;enter(area)},get game(){return game},get best(){return best},get busy(){return !!work},targets,group}
 }

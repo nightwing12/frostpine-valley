@@ -1,5 +1,6 @@
 // The forest between the hills: a packed trail that winds through the trees, opens into a glade and
 // forks towards Pine Ridge and Thunder Peak. It is its own piece of land, built on the first visit.
+import {smooth,chisel,weathered} from './stone.js'
 import * as T from 'three'
 import {batch,forest} from './models.js'
 import {reach,way} from './links.js'
@@ -15,11 +16,11 @@ export const GUIDE=new T.CatmullRomCurve3([[11,12],[22,17],[33,24],[42,36],[46,4
 export const offGuide=(x,z)=>{let b=1e9;for(const [u,v] of GUIDE)b=Math.min(b,hypot(u-x,v-z));return b}
 // Somebody very large lives out to the west. His tracks cross the trail and wander off between the trees to a cave.
 export const LAIR={x:OX-38.5,z:30.5,a:Math.atan2(5,2.8)}
-export const TRACK=new T.CatmullRomCurve3([[2,74],[-7,68.5],[-15,61],[-22,52],[-27,43],[-31,36],[-32.6,33.8]].map(([x,z])=>new T.Vector3(OX+x,0,z))).getSpacedPoints(96).map(p=>[p.x,p.z])
-export const offLair=(x,z)=>{let b=hypot(x-LAIR.x,z-LAIR.z)-6.5;if(x>OX+12||z>84||z<20)return b;for(const [u,v] of TRACK)b=Math.min(b,hypot(u-x,v-z));return b}
+export const TRACK=new T.CatmullRomCurve3([[2,74],[-7,68.5],[-15,61],[-22,52],[-27,43],[-31,36],[-31.7,34.3]].map(([x,z])=>new T.Vector3(OX+x,0,z))).getSpacedPoints(96).map(p=>[p.x,p.z])
+export const offLair=(x,z)=>{let b=hypot(x-LAIR.x,z-LAIR.z)-7.8;if(x>OX+12||z>84||z<20)return b;for(const [u,v] of TRACK)b=Math.min(b,hypot(u-x,v-z));return b}
 export function offTrail(x,z){let b=1e9;for(const [u,v] of flat){const d=(u-x)*(u-x)+(v-z)*(v-z);if(d<b)b=d}return sqrt(b)}
 export function woodsLand(noise){return (x,z)=>{
- const d=min(offTrail(x,z),offGuide(x,z)+2.2,max(0,offLair(x,z))+1.5),g=smoothstep(hypot(x-LAIR.x,z-LAIR.z),6,13)*smoothstep(hypot(x-FORK[0],z-FORK[1]),7,18),n=(k,s)=>noise(x*k+s,z*k)-.5
+ const d=min(offTrail(x,z),offGuide(x,z)+2.2,max(0,offLair(x,z))+1.5),g=smoothstep(hypot(x-LAIR.x,z-LAIR.z),7.2,14)*smoothstep(hypot(x-FORK[0],z-FORK[1]),7,18),n=(k,s)=>noise(x*k+s,z*k)-.5
  return 2.6*smoothstep(-z,-90,90)+.55*sin(z*.075)+n(.036,3)*8*smoothstep(d,2,17)*g+n(.13,9)*1.5*smoothstep(d,1.1,5)*(.3+.7*g)+n(.55,1)*.24*smoothstep(d,.8,2)-.13*(1-smoothstep(d,.65,1.45))+max(0,abs(x-OX)-50)*.5}}
 // ---- signs ----
 function plank(text,side){
@@ -49,9 +50,9 @@ export function* plantWoods(group,{height,rand,firs,mat}){
  const seen=wide.filter(([x,z])=>beside(x,z)>4.5&&offLair(x,z)>1.6);wide.length=0;wide.push(...seen);{const keep=near.filter(([x,z])=>offLair(x,z)>1.9);near.length=0;near.push(...keep)}
  yield;forest(group,near,height,rand,true);yield;firs(group,wide,height);yield
  // Boulders, fallen trunks and stumps, each with its own cap of snow.
- const props=new T.Group(),rock=mat(0x6d7580),bark=mat(0x54402f),cut=mat(0xb48c5c),snow=mat(0xe2ebf7);rock.flatShading=true;group.add(props);const add=(g,m,x,y,z)=>{const a=new T.Mesh(g,m);a.position.set(x,y,z);a.castShadow=a.receiveShadow=true;props.add(a);return a}
+ const props=new T.Group(),rock=weathered(mat(0x646c77)),bark=mat(0x54402f),cut=mat(0xb48c5c),snow=mat(0xe2ebf7);group.add(props);const add=(g,m,x,y,z)=>{const a=new T.Mesh(g,m);a.position.set(x,y,z);a.castShadow=a.receiveShadow=true;props.add(a);return a}
  for(let k=0,n=0;n<34&&k<900;k++){const [u,v]=flat[Math.floor(rand()*flat.length)],a=rand()*6.283,d=R(1.9,7),x=u+cos(a)*d,z=v+sin(a)*d,D=offTrail(x,z),kind=n%3;if(!(k%5))yield;if(!off(x,z,21)||D<(kind===1?2.7:1.7)||abs(z)>92||offGuide(x,z)<2.2||offLair(x,z)<1.5||!spaced(x,z,1.5)||solid.some(([a,b])=>hypot(a-x,b-z)<2.6))continue;n++
-  if(kind===0){const q=R(.28,.75),g=new T.IcosahedronGeometry(q,2),p=g.attributes.position,e=new T.Vector3();for(let i=0;i<p.count;i++){e.fromBufferAttribute(p,i);const f=1+.16*sin(e.x/q*4.1+n)+.12*sin(e.y/q*5+e.z/q*3+n*2);p.setXYZ(i,e.x*f*1.2,e.y*f*.8,e.z*f)}g.computeVertexNormals();const y=height(x,z)+q*.18,c=g.clone().scale(.97,.8,.97),s=c.attributes.position;for(let i=0;i<s.count;i++)if(s.getY(i)<q*.15)s.setY(i,q*.10);c.computeVertexNormals();add(g,rock,x,y,z).rotation.y=n;add(c,snow,x,y+q*.20,z).rotation.y=n;solid.push([x,z,0]);if(q>.5)perches.push([x,y+q*.80,z])}
+  if(kind===0){const q=R(.28,.75),g=smooth(chisel(new T.IcosahedronGeometry(q,LITE?3:6),q,n*1.7+3,{depth:.84,noise:(a,b,c)=>.14*sin(a*4.1+n)+.10*sin(b*5+c*3+n*2)}).scale(1.25,.85,1)),y=height(x,z)+q*.18;add(g,rock,x,y,z).rotation.y=n;solid.push([x,z,0]);if(q>.5)perches.push([x,y+q*.80,z])}
   else if(kind===1){const l=R(2.2,4),w=R(.14,.24),t=rand()*3.14,y=height(x,z)+w*.6;const g=new T.CylinderGeometry(w*.8,w,l,12).rotateX(PI/2),b=add(g,bark,x,y,z);b.rotation.set(Math.atan2(height(x-sin(t),z-cos(t))-height(x+sin(t),z+cos(t)),2),t,0,'YXZ');const s=add(new T.CylinderGeometry(w*.62,w*.78,l*.93,12,1,false).scale(1,1,1).rotateX(PI/2).scale(1,.5,1),snow,x,y+w*.72,z);s.rotation.copy(b.rotation);for(const q of [-.36,-.12,.12,.36])solid.push([x+sin(t)*l*q,z+cos(t)*l*q,0])}
   else{const w=R(.2,.34),h=R(.3,.55),y=height(x,z);add(new T.CylinderGeometry(w,w*1.25,h+.3,14),bark,x,y+h/2-.15,z);add(new T.CylinderGeometry(w*.93,w*.93,.02,14),cut,x,y+h+.01,z);add(new T.SphereGeometry(w*.9,14,7,0,6.3,0,1.5).scale(1,.36,1),snow,x,y+h+.01,z);solid.push([x,z,0]);perches.push([x,y+h+w*.33,z])}}
  // Marker posts keep the way easy to follow.

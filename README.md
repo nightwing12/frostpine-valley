@@ -68,6 +68,9 @@ On computers the scene is drawn in linear light and developed by `film.js`, so m
 | `runs.js`, `play.js` | Hills and riding; angels, snowballs, snowmen |
 | `links.js`, `door.js` | Paths that join the areas without a loading screen; the cabin's front door |
 | `moves.js` | Climbing out of snow, getting on and off the tube, opening the door |
+| `yeti.js`, `lair.js` | The yeti: how he moves, feels and poses; his cave |
+| `nav.js`, `tracks.js` | Finding a way round things; footprints that stay and show from afar |
+| `stone.js` | Weathered rock with strata, cracks and settled snow |
 | `woods.js`, `cabin.js` | The forest and its trails; the cabin and hot chocolate |
 | `wildlife.js`, `bunny.js`, `fauna.js`, `fur.js` | Animals, rabbits, where each lives, their coats |
 | `birds.js`, `photo.js` | Birds and the owl, feather by feather; camera and album |

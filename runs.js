@@ -1,5 +1,6 @@
 // Three tubing runs. The meadow hill lives in the valley; the two larger ones are carved
 // into their own mountainsides (offset along X) and are only built when first visited.
+import {smooth,weathered} from './stone.js'
 import * as T from 'three'
 import {batch,forest} from './models.js'
 import {GLOBAL} from './look.js'
@@ -113,8 +114,8 @@ export function createRuns({crags,scene,snow,field,sun,valleyHeight,valleyGroup,
  }
  // Snow-capped rock arches over the lane, and a gate of moose antlers at the top.
  function wonders(run,group){
-  const rock=mat(0x66707c),cap=mat(0xe6eef8),bone=mat(0xcdb48c);rock.flatShading=true;const set=new T.Group();group.add(set);const add=(g,m)=>{const a=new T.Mesh(g,m);a.castShadow=a.receiveShadow=true;set.add(a);return a}
-  for(const z of run.arches){const x=run.cx(z),y=height(x,z),R=run.half+3.3,turn=Math.atan(slopeOf(run,z));for(const snowy of [false,true]){const g=new T.TorusGeometry(R,snowy?.86:1.05,snowy?8:12,40,PI*1.06),p=g.attributes.position;for(let i=0;i<p.count;i++){const a=p.getX(i),b=p.getY(i),c=p.getZ(i),k=(noise(a*.55+z,b*.55+c*.8)-.5)*(snowy?.5:1.5),l=hypot(a,b)||1;p.setXYZ(i,a+a/l*k,b+b/l*k+(snowy?.42:0),c*(1.35+.5*noise(a*.3,b*.3+z)))}g.computeVertexNormals();const m=add(g,snowy?cap:rock);if(snowy){const at=g.attributes.position,I=[...g.index.array],keep=[];for(let i=0;i<I.length;i+=3)if(at.getY(I[i])>R*.62&&at.getY(I[i+1])>R*.62&&at.getY(I[i+2])>R*.62)keep.push(I[i],I[i+1],I[i+2]);g.setIndex(keep)}m.position.set(x,y+.2,z);m.rotation.y=turn;m.scale.y=1.12}}
+  const rock=weathered(mat(0x66707c),{scale:.6}),cap=mat(0xe6eef8),bone=mat(0xcdb48c);const set=new T.Group();group.add(set);const add=(g,m)=>{const a=new T.Mesh(g,m);a.castShadow=a.receiveShadow=true;set.add(a);return a}
+  for(const z of run.arches){const x=run.cx(z),y=height(x,z),R=run.half+3.3,turn=Math.atan(slopeOf(run,z));for(const snowy of [false,true]){const g=new T.TorusGeometry(R,snowy?.86:1.05,snowy?8:12,40,PI*1.06),p=g.attributes.position;for(let i=0;i<p.count;i++){const a=p.getX(i),b=p.getY(i),c=p.getZ(i),k=(noise(a*.55+z,b*.55+c*.8)-.5)*(snowy?.5:1.5),l=hypot(a,b)||1;p.setXYZ(i,a+a/l*k,b+b/l*k+(snowy?.42:0),c*(1.35+.5*noise(a*.3,b*.3+z)))}g.computeVertexNormals();const m=add(snowy?g:smooth(g),snowy?cap:rock);if(snowy){const at=g.attributes.position,I=[...g.index.array],keep=[];for(let i=0;i<I.length;i+=3)if(at.getY(I[i])>R*.62&&at.getY(I[i+1])>R*.62&&at.getY(I[i+2])>R*.62)keep.push(I[i],I[i+1],I[i+2]);g.setIndex(keep)}m.position.set(x,y+.2,z);m.rotation.y=turn;m.scale.y=1.12}}
   const z=run.start[1]+4.5,x=run.cx(z),y=max(height(x-4.6,z),height(x+4.6,z),height(x,z)+.3)+3.75;for(const s of [-1,1]){const h=new T.Shape();h.moveTo(0,0);h.bezierCurveTo(.5,.05,.8,.1,1.05,.28);for(const [a,b] of [[1.45,.10],[1.55,.42],[2.15,.42],[1.95,.74],[2.55,.98],[2.1,1.12],[2.45,1.62],[1.85,1.42],[1.9,2.0],[1.42,1.52],[1.2,1.95]])h.lineTo(a,b);h.bezierCurveTo(1.0,1.2,.7,.55,0,.30);const a=add(new T.ExtrudeGeometry(h,{depth:.09,bevelEnabled:true,bevelThickness:.05,bevelSize:.05,bevelSegments:3,curveSegments:10}),bone);a.position.set(x+s*.25,y,z);a.scale.x=s;a.rotation.y=-s*.18}
   bone.side=T.DoubleSide
  }

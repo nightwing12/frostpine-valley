@@ -7,8 +7,8 @@ export const FINDS=[
  [3,'Acorn','🌰',0xa5602c],[3,'Fox bauble','🦊',0xd9661f],[3,'Purple bell','🔔',0x8a3aa8],[3,'Forest green ball','🌲',0x14603a],[3,'Candy cane ball','🍬',0xe05a78],
  [5,'Moose bauble','🫎',0x7a4a2c],[5,'Aurora ball','🌌',0x20b894],[4,'Gingerbread','🍪',0xb06a34]]
 const LED={0:1,3:8}                              // the ornament at the end of the paw prints
-export function finds(scene,{trees,height,room,field,toast,sound,changed,cabinSpot,start}){
- let got=new Set(),area=-1,here=[],trail=null,noticed=false
+export function finds(scene,{tracks,trees,height,room,field,toast,sound,changed,cabinSpot,start}){
+ const laid=new Set();let got=new Set(),area=-1,here=[],trail=null,noticed=false
  try{got=new Set(JSON.parse(localStorage.getItem('frostpine-finds'))||[])}catch{}
  const save=()=>{try{localStorage.setItem('frostpine-finds',JSON.stringify([...got]))}catch{}}
  const ballGeo=new T.SphereGeometry(.078,28,20),capGeo=new T.CylinderGeometry(.015,.017,.022,14),wire=new T.TorusGeometry(.011,.0022,6,16),line=new T.CylinderGeometry(.0012,.0012,.09,4),gold=new T.MeshStandardMaterial({color:0xcaa24c,metalness:.95,roughness:.3})
@@ -29,14 +29,14 @@ export function finds(scene,{trees,height,room,field,toast,sound,changed,cabinSp
  function lay(a){
   trail=null;const f=items[LED[a]];if(!f||f.lost||got.has(f.i))return;const [sx,sz]=start(a);let x=sx+2.2,z=sz-3;const out=[];let dir=atan2(f.x-x,f.z-z)
   for(let n=0;n<700&&hypot(f.x-x,f.z-z)>1.1;n++){const want=atan2(f.x-x,f.z-z)+.55*sin(n*.09);let best=null;for(const off of [0,.3,-.3,.6,-.6,1,-1,1.5,-1.5,2.2,-2.2]){const q=want+off;if(room(x+sin(q)*.6,z+cos(q)*.6,.28)){best=q;break}}if(best===null)break;dir+=Math.atan2(sin(best-dir),cos(best-dir))*.5;if(!room(x+sin(dir)*.27,z+cos(dir)*.27,.12))dir=best;x+=sin(dir)*.27;z+=cos(dir)*.27;out.push({x:x+cos(dir)*(n%2?.045:-.045),z:z-sin(dir)*(n%2?.045:-.045),a:dir,down:false})}
-  if(hypot(f.x-x,f.z-z)<2.5&&out.length>12)trail=out
+  if(hypot(f.x-x,f.z-z)<2.5&&out.length>12){trail=out;if(!laid.has(a)){laid.add(a);for(const p of out)tracks.add('paw',p.x,p.z,p.a,{deep:.034,stay:true})}}
  }
  function enter(a){area=a;noticed=false;hang(a);here=items.filter(f=>f.area===a&&!f.lost&&!got.has(f.i));for(const f of items)f.o.visible=here.includes(f);if(a in LED)lay(a);else trail=null}
  function shift(){}
  function update(dt,t,x,z,y,busy){
   for(const f of here){const d=hypot(f.x-x,f.z-z);f.o.rotation.z=.10*sin(t*.0013+f.i);const beat=Math.pow(max(0,sin(t*.0022+f.i*1.9)),6),close=max(0,1-d/26);f.glint.scale.setScalar(.02+.42*beat*min(1,close*2));f.glint.material.opacity=beat*min(1,close*2.2);f.glint.position.set(.02,.02,.05)
    if(d<1.05&&!busy){got.add(f.i);save();f.o.visible=false;here=here.filter(q=>q!==f);sound.chime();toast(`${f.icon} ${f.name}! ${got.size} of ${FINDS.length} ornaments`,5);changed(got.size);if(LED[area]===f.i)trail=null;break}}
-  if(trail)for(const p of trail){const d=abs(p.x-x)+abs(p.z-z);if(p.down?d>34:d<13){p.down=!p.down;if(p.down){const s=sin(p.a),c=cos(p.a);field.press(p.x-s*.012,p.z-c*.012,p.x+s*.022,p.z+c*.022,.030,.027,.034,{edge:.015,rim:.024,pile:.45,cap:.02})}}if(!noticed&&d<2.4){noticed=true;toast('🐾 Fresh paw prints! Where do they lead?',5)}}
+  if(trail)for(const p of trail){const d=abs(p.x-x)+abs(p.z-z);if(!noticed&&d<2.4){noticed=true;toast('🐾 Fresh paw prints! Where do they lead?',5)}}
  }
  return {enter,update,items,get count(){return got.size},get got(){return got},get here(){return here},get trail(){return trail},nearest(x,z,r){let best=null;for(const f of here){const d=hypot(f.x-x,f.z-z);if(d<r){r=d;best=f}}return best},list:()=>FINDS.map(([,name,icon],i)=>({name,icon,got:got.has(i)})),group}
 }
