@@ -234,7 +234,7 @@ def braid(path,side,rng,turns=5.2,r=.0118):
     for k in range(3):
         a=2*np.pi*(turns*u+k/3); Q=C+S*(np.sin(a)*r*.98*size)[:,None]+N*(np.sin(2*a)*r*.56*size)[:,None]
         P=sweep(Q,[(0,r*.86,r*.74),(1,r*.86*.64,r*.74*.64)],n,11,(.1,1,.2)); c=P.mean(1,keepdims=True); g=np.arange(11)*2*np.pi/11
-        out.append(c+(P-c)*(1+.07*np.cos(5*g+k+u[:,None]*9))[...,None])
+        out.append(c+(P-c)*(1+.022*np.cos(5*g+k+u[:,None]*9))[...,None])
     return out,C,N
 def tuft(p,direction,length,radius,n,rng):
     out=[];d=np.array(direction,float);d/=np.linalg.norm(d); s=np.cross(d,[0,1,.1]);s/=np.linalg.norm(s);b=np.cross(d,s)

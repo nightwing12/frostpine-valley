@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {batch,forest} from './models.js'
 import {WOODS,woodsLand,plantWoods,offTrail,sign,snag} from './woods.js'
+import {deep,heap} from './drifts.js'
 import {CABIN,furnish} from './cabin.js'
 import {LINKS,blend,reach as apart,createLinks} from './links.js'
 const {sin,cos,PI,abs,hypot,exp,min,max,sqrt,floor}=Math,{clamp,lerp,smoothstep,damp}=T.MathUtils
@@ -37,7 +38,7 @@ export function createRuns({crags,scene,snow,field,sun,valleyHeight,valleyGroup,
  // Analytic design surface: mountain slope, carved bowl with walls, rollers and kickers.
  const design=(run,x,z)=>blend(run.index,x,z,run.land??=(u,v)=>terrain(run,u,v),noise)
  function terrain(run,x,z){
-  if(run.trail)return wood(x,z)
+  if(run.trail)return wood(x,z)+heap(x,z)
   if(run.indoor)return 0
   const t=progress(run,z),k=slopeOf(run,z),d=(x-run.cx(z))/sqrt(1+k*k),a=abs(d),h=run.half
   let y=run.drop*(run.id==='ridge'?(1-t)*(1-t)*(1+2*t):(1-t)**(run.long?1.1:1.22))
@@ -50,7 +51,7 @@ export function createRuns({crags,scene,snow,field,sun,valleyHeight,valleyGroup,
   for(const [kz,size] of run.kicks){const u=(z-kz)/7;if(u>0&&u<1.16)y+=size*(u<1?u*u*(1.6-.6*u):1-(u-1)/.16)*(1-smoothstep(a,h-1.3,h+.4))}
   const off=max(0,a-h-2.6);y+=min(off*.13,5)+(noise(x*.09,z*.09)-.5)*min(off*.35,3.2)+(noise(x*.31+9,z*.31)-.5)*min(off*.16,.7)
   const side=max(0,abs(x-run.ox)-run.w*.5+16);y+=side*.75
-  return y
+  return y+heap(x,z)
  }
  function lattice(run,ms=1e9){
   const g=run.work??=blank(run),{nx,nz,x0,data}=g,until=performance.now()+ms
@@ -192,7 +193,7 @@ export function createRuns({crags,scene,snow,field,sun,valleyHeight,valleyGroup,
  }
  const api={peek(i){built.forEach((b,k)=>{if(b)b.group.visible=k===i});links.show(i)},demo:false,height,enter,areas:AREAS,prepare,has:i=>!!built[i],parts:i=>[...built[i].group.children,...(i===4?[]:links.groups(i))],lanes:links,slide,finish,unlocked,discover,shadows,trees:()=>built[current]?.trees,scenery:()=>built[current],
   // Room for an animal away from the tubing lane.
-  roam(x,z,q){const r=AREAS[current];if(apart(current,x,z)<24||r.trail&&abs(z)>94)return false;if(abs(x-r.ox)>r.w/2-4||z<r.z0+5||z>r.z1-5)return false;return r.trail||abs(x-r.cx(z))>r.half+2.6+q},offTrail,
+  roam(x,z,q){const r=AREAS[current];if(deep(x,z)<1.06+q*.15||apart(current,x,z)<24||r.trail&&abs(z)>94)return false;if(abs(x-r.ox)>r.w/2-4||z<r.z0+5||z>r.z1-5)return false;return r.trail||abs(x-r.cx(z))>r.half+2.6+q},offTrail,
   rides:()=>rides,setRides(v){rides=v},get current(){return current},get run(){return AREAS[current]},bounds(){const r=AREAS[current];return r.box?r.box:current?[r.ox-r.w/2+9,r.ox+r.w/2-9,r.z0+10,r.z1-10]:[-30,31,-43,29]}}
  return api
 }

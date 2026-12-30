@@ -3,15 +3,16 @@
 import * as T from 'three'
 import {batch,forest} from './models.js'
 import {reach,way} from './links.js'
+import {beside} from './drifts.js' // only used once everything is loaded
 const {sin,cos,PI,abs,hypot,min,max,sqrt}=Math,{clamp,smoothstep}=T.MathUtils
-const OX=1700
+export const OX=1700
 export const WOODS={id:'woods',name:'Forest trail',top:'Forest trail',ox:OX,w:124,z0:-134,z1:134,box:[OX-53,OX+53,-94,94],cell:.4,start:[OX,9999],drop:0,half:0,finish:9999,fog:.0085,trail:true,kicks:[],cx:()=>OX}
 const LINES=[[[0,104],[0,88],[-7,70],[4,52],[10,36],[2,20],[0,8]],[[0,8],[-14,-4],[-22,-22],[-16,-42],[-30,-60],[-38,-80],[-40,-104]],[[0,8],[13,-6],[18,-24],[32,-38],[26,-58],[36,-78],[40,-104]]]
 export const PATHS=LINES.map(l=>new T.CatmullRomCurve3(l.map(([x,z])=>new T.Vector3(OX+x,0,z))).getSpacedPoints(150).map(p=>[p.x,p.z])),FORK=[OX,8]
 const flat=PATHS.flat()
 // The moose knows another way: no posts, no sign, only a gap between the trees.
 export const GUIDE=new T.CatmullRomCurve3([[11,12],[22,17],[33,24],[42,36],[46,47],[51,51]].map(([x,z])=>new T.Vector3(OX+x,0,z))).getSpacedPoints(26).map(p=>[p.x,p.z])
-const offGuide=(x,z)=>{let b=1e9;for(const [u,v] of GUIDE)b=Math.min(b,hypot(u-x,v-z));return b}
+export const offGuide=(x,z)=>{let b=1e9;for(const [u,v] of GUIDE)b=Math.min(b,hypot(u-x,v-z));return b}
 export function offTrail(x,z){let b=1e9;for(const [u,v] of flat){const d=(u-x)*(u-x)+(v-z)*(v-z);if(d<b)b=d}return sqrt(b)}
 export function woodsLand(noise){return (x,z)=>{
  const d=min(offTrail(x,z),offGuide(x,z)+2.2),g=smoothstep(hypot(x-FORK[0],z-FORK[1]),7,18),n=(k,s)=>noise(x*k+s,z*k)-.5
@@ -41,6 +42,7 @@ export function* plantWoods(group,{height,rand,firs,mat}){
  for(let k=0;wide.length<(LITE?420:640)&&k<30000;k++){const x=OX+R(-edge,edge),z=R(-102,102);if(!(k%200))yield;if(off(x,z)&&offTrail(x,z)>8.5&&offGuide(x,z)>3&&hypot(x-FORK[0],z-FORK[1])>16&&spaced(x,z,2.4))wide.push([x,z,R(7,17)])}
  // Beyond the lanes the wood simply goes on.
  const deep=LITE?90:150;for(let k=0,n=0;n<deep&&k<3000;k++){const x=OX+R(-edge,edge),z=(rand()<.5?-1:1)*R(102,130);if(!off(x,z))continue;wide.push([x,z,R(9,17)]);n++}
+ const seen=wide.filter(([x,z])=>beside(x,z)>4.5);wide.length=0;wide.push(...seen)
  yield;forest(group,near,height,rand,true);yield;firs(group,wide,height);yield
  // Boulders, fallen trunks and stumps, each with its own cap of snow.
  const props=new T.Group(),rock=mat(0x6d7580),bark=mat(0x54402f),cut=mat(0xb48c5c),snow=mat(0xe2ebf7);rock.flatShading=true;group.add(props);const add=(g,m,x,y,z)=>{const a=new T.Mesh(g,m);a.position.set(x,y,z);a.castShadow=a.receiveShadow=true;props.add(a);return a}

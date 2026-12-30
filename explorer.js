@@ -4,12 +4,13 @@ import * as T from 'three'
 import {model as unpack} from './unpack.js'
 import bytes from './assets/child.glb.gz'
 import {actor,removablePack} from './acts.js'
+import {skin,eye,hair as strands,garment,fluffy,face,snowy} from './person.js'
 
 export const GAIT={walk:{speed:1.6,stride:1.0,stance:.6},run:{speed:3.7,stride:1.78,stance:.37},deep:{speed:.95,stride:.80,stance:.62}}
 const {damp,lerp,clamp,smoothstep}=T.MathUtils
 const PALETTE={
- girl:{shell:0x9a2149,trouser:0x373349,knit:0x2b9999,knitband:0xede8db,yarn:0xf2ede0,fleece:0x2b8c8f,glove:0x26787d,pack:0x244d5c,boot:0x5c4030,trim:0x211f2b},
- boy:{shell:0xb8461c,trouser:0x22344a,knit:0x24425f,knitband:0xd99a35,yarn:0xf2ede0,fleece:0xd08a2a,glove:0x2a3a4c,pack:0x37503c,boot:0x4b3a30,trim:0x1c2026}}
+ girl:{shell:0x9a2149,trouser:0x373349,knit:0x2b9999,knitband:0xede8db,fluff:0xf3e4dc,plush:0xd9c4bb,fleece:0x2b8c8f,glove:0x26787d,pack:0x244d5c,boot:0x5c4030,trim:0x211f2b},
+ boy:{shell:0xb8461c,trouser:0x22344a,knit:0x24425f,knitband:0xd99a35,fluff:0xf2ede0,fleece:0xd08a2a,glove:0x2a3a4c,pack:0x37503c,boot:0x4b3a30,trim:0x1c2026}}
 const q=new T.Quaternion(),q2=new T.Quaternion(),q3=new T.Quaternion(),va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3(),X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1)
 const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const SOLE=.016          // outsole below the model origin
@@ -18,14 +19,14 @@ export function explorer(scene,{onReady,onError}){
  const wrap=new T.Group();wrap.userData.explorer=true;wrap.visible=false;scene.add(wrap)
  let rig=null,girl=true,act=null,pack=null
  unpack(bytes).then(gltf=>{
-  try{rig=prepare(gltf);act=actor(rig,turn);pack=removablePack(rig,scene);choose(girl);onReady?.()}catch(e){onError?.(e)}
+  try{rig=prepare(gltf);act=actor(rig,turn);rig.face=face(rig);pack=removablePack(rig,scene);choose(girl);onReady?.()}catch(e){onError?.(e)}
  },e=>onError?.(e))
 
  function prepare(gltf){
   const model=gltf.scene,bones={},parts=[],mixer=new T.AnimationMixer(model),actions={}
   wrap.add(model)
   model.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isMesh){o.frustumCulled=false;o.receiveShadow=true;parts.push(o)}})   // moving shadows come from the silhouette pass
-  for(const o of parts)o.material=cloth(o.material)
+  model.updateMatrixWorld(true);const drawn=new Map();for(const o of [...parts]){if(o.material.name==='fluff'){parts.push(...fluffy(o,/girl/.test(o.name)?.015:.021));continue}if(!drawn.has(o.material))drawn.set(o.material,cloth(o.material,bones));o.material=drawn.get(o.material)}
   for(const clip of gltf.animations){const a=actions[clip.name]=mixer.clipAction(clip);a.play();a.setEffectiveWeight(0)}
   for(const need of ['idle','walk','run','deep','ice','ride','push','wait'])if(!actions[need])throw Error('Missing clip '+need)
   model.updateMatrixWorld(true)
@@ -42,24 +43,19 @@ export function explorer(scene,{onReady,onError}){
   return {model,mixer,actions,bones,parts,legs,braids,hips:bones.hips,weights:Object.fromEntries(Object.keys(actions).map(n=>[n,n==='idle'?1:0]))}
  }
 
- // Fabric sheen and a soft scattering term for skin and hair.
- function cloth(m){
+ // Every part gets the drawing that suits what it is (person.js).
+ function cloth(m,bones){
   const base=m.name.replace(/_(girl|boy)$/,'')
-  if(['shell','trouser','knit','knitband','fleece','glove','yarn','plush','pack'].includes(base)){
-   const p=new T.MeshPhysicalMaterial();T.MeshStandardMaterial.prototype.copy.call(p,m);p.defines={STANDARD:'',PHYSICAL:''};m=p
-   m.sheen=base==='shell'?.35:.7;m.sheenRoughness=base==='shell'?.35:.75;m.sheenColor=new T.Color(0xffffff).multiplyScalar(base==='shell'?.35:.18)
-   if(base==='shell')m.roughness*=.92
-  }
-  if(base==='skin'||base==='hair'){
-   m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-    #if NUM_DIR_LIGHTS>0
-     float wrapped=clamp(dot(normal,directionalLights[0].direction)*.62+.38,0.,1.)-clamp(dot(normal,directionalLights[0].direction),0.,1.);
-     reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*wrapped*${base==='skin'?'vec3(.30,.14,.10)':'vec3(.20,.16,.10)'};
-    #endif`)}
-   if(base==='skin')m.envMapIntensity=.8
-  }
   for(const k of ['map','normalMap','roughnessMap'])if(m[k])m[k].anisotropy=8
-  return m
+  if(base==='skin')return skin(m)
+  if(base==='eye')return eye(m,bones)
+  if(base==='hair')return strands(m)
+  if(base==='lash'||base==='brow'){m.side=T.DoubleSide;m.vertexColors=false;m.roughness=.7;m.envMapIntensity=.4;return m}
+  if(!LITE&&['shell','trouser','knit','knitband','fleece','glove','pack'].includes(base)){
+   const p=new T.MeshPhysicalMaterial();T.MeshStandardMaterial.prototype.copy.call(p,m);p.defines={STANDARD:'',PHYSICAL:''};m=p
+   m.sheen=base==='shell'?.25:.6;m.sheenRoughness=.7;m.sheenColor=new T.Color(0xffffff).multiplyScalar(base==='shell'?.22:.16)
+  }
+  return base==='metal'||base==='plush'?m:garment(m,base)
  }
 
  function choose(value){
@@ -142,6 +138,7 @@ export function explorer(scene,{onReady,onError}){
   else feet({x,z,dt,snap,sample,stamp,ice,speed,sa,ca,gaitW,stance,go,drift,free:doing?.free||0,hold:!!doing?.pose})
   if(doing?.hands)for(const k of ['L','R'])act.reach(k,doing.hands[k])
   hair(dt,snap,ride,doing?.lie||0)
+  rig.face.update(dt,{ride,speed,act:!!doing,drift});snowy.value=damp(snowy.value,s.warm?-.06:drift||doing?.lie>.5?.50:.10,s.warm?.5:drift||doing?.lie>.5?.55:.03,dt)
  }
 
  function sole(leg,sample,pitch,yaw,out){

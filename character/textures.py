@@ -16,7 +16,7 @@ def fabrics():
     n=512; y,x=np.mgrid[0:n,0:n]/n; tau=2*np.pi; out={}
     weave=lambda c:np.where((np.floor(x*c)+np.floor(y*c))%2==0,np.abs(np.sin(tau*c*x/2)),np.abs(np.sin(tau*c*y/2)))
     grid=lambda c,w:np.maximum(S(1-w,1,np.abs(np.cos(np.pi*c*x))),S(1-w,1,np.abs(np.cos(np.pi*c*y))))
-    H=.34*weave(128)+.13*grid(32,.03)+.12*fft_noise(n,3,22,1); out['nylon']=(normal(H,1.1),.52+.05*fft_noise(n,2,30,2))
+    crease=lambda lo,hi,q:1-np.clip(np.abs(fft_noise(n,lo,hi,q))*1.5,0,1); H=.10*weave(128)+.05*grid(32,.03)+.16*fft_noise(n,8,26,31)+.50*fft_noise(n,2,9,32); out['nylon']=(normal(H,1.0),.68+.045*fft_noise(n,2,30,2)-.05*crease(2,7,1)**2) # soft crumpled shell
     twill=np.abs(np.sin(np.pi*64*(x+y)))*.6+.3*np.abs(np.sin(np.pi*128*(x-y))); H=twill+.16*fft_noise(n,3,18,3); out['twill']=(normal(H,1.2),.78+.04*fft_noise(n,2,40,4))
     out['cordura']=(normal(weave(64)+.2*fft_noise(n,8,60,5),2.0),.72+.05*fft_noise(n,2,40,6))
     # Stockinette: columns of slanted, plump yarn loops.
@@ -31,15 +31,15 @@ def hair(n=512):
     y=np.arange(n)/n; H=np.zeros((n,n)); W=np.zeros((n,n))
     for j in range(n):
         s=2*np.sin(2*np.pi*y[j])+1.4*np.sin(4*np.pi*y[j]+1); H[j]=np.interp((np.arange(n)+s)%n,np.arange(n),fine,period=n); W[j]=np.interp((np.arange(n)+s*2)%n,np.arange(n),wide,period=n)
-    H/=H.std(); W/=W.std(); t=np.clip(.52+.17*H+.16*W,0,1)[...,None]
-    dark=np.array([.50,.345,.20]); mid=np.array([.80,.64,.42]); lite=np.array([.965,.87,.68]); C=np.where(t<.5,dark+(mid-dark)*t*2,mid+(lite-mid)*(t*2-1)); return C,normal(H,.55)
+    H/=H.std(); W/=W.std(); t=np.clip(.50+.13*H+.12*W,0,1)[...,None]
+    dark=np.array([.44,.335,.235]); mid=np.array([.68,.555,.41]); lite=np.array([.85,.745,.585]); C=np.where(t<.5,dark+(mid-dark)*t*2,mid+(lite-mid)*(t*2-1)); return C,normal(H,.55)
 
 def eye(path,iris):
     im=bpy.data.images.load(path); w,h=im.size; A=np.empty(w*h*4,np.float32); im.pixels.foreach_get(A); A=A.reshape(h,w,4)[...,:3]
     y,x=np.mgrid[0:h,0:w]
     for cx,cy in((722,h-305),(297,h-727)):
         d=np.hypot(x-cx,y-cy); L=A.max(2); t=np.clip(L*1.75,0,1)[...,None]; ring=S(118,92,d)[...,None]
-        col=(np.array([.09,.13,.17])+(np.array(iris)-.05)*t*1.5)*(.35+.65*ring)+.10*S(75,40,d)[...,None]*np.array([.9,.75,.4])*t; pupil=S(41,35,d)[...,None]; col=col*(1-pupil)+.012*pupil
+        col=(np.array([.09,.13,.17])+(np.array(iris)-.05)*t*1.05)*(.22+.78*ring)+.07*S(75,40,d)[...,None]*np.array([.9,.75,.4])*t; pupil=S(41,35,d)[...,None]; col=col*(1-pupil)+.012*pupil
         m=S(120,112,d)[...,None]; A=A*(1-m)+col*m
         white=(1-m)*S(330,200,d)[...,None]; A=A*(1-white*.45)+np.array([.93,.92,.92])*white*.45
     bpy.data.images.remove(im); return A[::2,::2]
@@ -62,16 +62,16 @@ def raster(uv,tris,attr,n):
 def skin(P,hit,eyes,boy=False,lip=None):
     """P: texture-space positions. Paints fair, cold-flushed skin."""
     x,y,z=P[...,0],P[...,1],P[...,2]; n=len(x); ax=np.abs(x); g=lambda cx,cy,cz,rx,ry,rz:np.exp(-(((ax-cx)/rx)**2+((y-cy)/ry)**2+((z-cz)/rz)**2))
-    C=np.ones((n,n,3))*np.array([.905,.735,.640]); red=np.array([.86,.47,.42]); mix=lambda C,c,w:C*(1-w[...,None])+np.array(c)*w[...,None]
+    C=np.ones((n,n,3))*np.array([.850,.665,.560]); red=np.array([.80,.40,.345]); mix=lambda C,c,w:C*(1-w[...,None])+np.array(c)*w[...,None]
     eyz=eyes[2]; front=S(-.02,-.07,y)
-    C=mix(C,red,.40*g(.043,-.095,eyz-.030,.021,.05,.016)); C=mix(C,red,.34*g(0,-.135,eyz-.030,.013,.022,.012)); C=mix(C,red,.12*g(0,-.118,eyz-.077,.018,.03,.011)); C=mix(C,red,.36*S(.066,.076,ax)*S(.07,-.02,y)*S(eyz-.045,eyz-.02,z))
+    C=mix(C,red,.40*g(.043,-.095,eyz-.034,.022,.05,.017)); C=mix(C,red,.40*g(0,-.135,eyz-.030,.012,.022,.011)); C=mix(C,red,.12*g(0,-.118,eyz-.077,.018,.03,.011)); C=mix(C,red,.36*S(.066,.076,ax)*S(.07,-.02,y)*S(eyz-.045,eyz-.02,z))
     C=mix(C,[.80,.58,.53],.10*g(eyes[0],-.10,eyz-.013,.015,.04,.006)); C=mix(C,[.72,.47,.42],.16*g(eyes[0],-.10,eyz,.0185,.03,.0085))
     w=fft_noise(n,4,26,20)*.010+fft_noise(n,40,200,21)*.007; C=C*(1+w[...,None]*np.array([.7,1.0,1.1]))
-    fr=fft_noise(n,60,130,22); C=mix(C,[.72,.48,.34],.30*S(2.0,2.9,fr)*front*np.exp(-((z-eyz+.024)/.013)**2)*S(.058,.040,ax))
-    if lip is not None: C=mix(C,[.80,.43,.40] if not boy else [.79,.49,.44],np.clip(lip,0,1)*.85)
+    fr=fft_noise(n,60,130,22); C=mix(C,[.72,.48,.34],.42*S(1.75,2.8,fr)*front*np.exp(-((z-eyz+.024)/.013)**2)*S(.058,.040,ax))
+    if lip is not None: C=mix(C,[.735,.345,.325] if not boy else [.72,.40,.355],np.clip(lip,0,1)*.88)
     # Fine brow hairs follow an arch, thinner towards the temple.
     t=np.clip((ax-.0105)/.036,-.2,1.2); arch=eyz+.0185+.0050*np.sin(np.clip(t,0,1)*2.2)-.0022*t; width=.0036*(1-.62*np.clip(t,0,1))*(1.25 if boy else 1); d=(z-arch)/width; hairs=.55+.45*np.sin((ax*1900+(z-arch)*1500*(1-t)+fft_noise(n,20,90,23)*1.1))
-    C=mix(C,[.33,.235,.17] if boy else [.56,.43,.31],np.exp(-d**2*1.3)*S(-.03,.10,t)*S(1.05,.85,t)*front*(.42+.36*hairs)*.9)
+    C=mix(C,[.33,.235,.17] if boy else [.56,.43,.31],np.exp(-d**2*1.3)*S(-.03,.10,t)*S(1.05,.85,t)*front*(.42+.36*hairs)*(.62 if boy else .50))
     # Lash line where the lids meet the eyeball.
-    e=np.sqrt((ax-eyes[0])**2+(y-eyes[1])**2+(z-eyes[2])**2)-eyes[3]; C=mix(C,[.17,.10,.075],.62*S(.0013,.0004,e)*S(eyz-.002,eyz+.002,z)*front); C=mix(C,[.50,.30,.25],.30*S(.0014,.0005,e)*S(eyz+.002,eyz-.002,z)*front)
+    e=np.sqrt((ax-eyes[0])**2+(y-eyes[1])**2+(z-eyes[2])**2)-eyes[3]; C=mix(C,[.13,.075,.06],.80*S(.0013,.0004,e)*S(eyz-.002,eyz+.002,z)*front); C=mix(C,[.50,.30,.25],.30*S(.0014,.0005,e)*S(eyz+.002,eyz-.002,z)*front)
     return C

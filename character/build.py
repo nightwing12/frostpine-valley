@@ -17,6 +17,9 @@ for s in LAST:
     j=lambda n:J[f'{n}.{s}____head']
     B['clavicle'+s]=('chest',j('clavicle')); B['upperarm'+s]=('clavicle'+s,j('upperarm01')); B['forearm'+s]=('upperarm'+s,j('lowerarm01')); B['hand'+s]=('forearm'+s,j('wrist'))
     B['thigh'+s]=('hips',j('upperleg01')); B['shin'+s]=('thigh'+s,j('lowerleg01')); B['foot'+s]=('shin'+s,j('foot')); B['toe'+s]=('foot'+s,np.array([j('foot')[0],-.100,.012]))
+def eyeball(hh,m):
+    ev=human.eyes(hh)[0]; k=ev[ev[:,0]*m>0]; r=np.ptp(k[:,0])/2; return np.array([(k[:,0].max()+k[:,0].min())/2,k[:,1].min()+.0021+r,(k[:,2].max()+k[:,2].min())/2]),r
+for s,m in(('L',1),('R',-1)): B['eye'+s]=('head',eyeball(h,m)[0])
 B['pack']=('chest',np.array([0,.09,.93])); BR=[(.047,.036,1.118),(.066,.066,1.088),(.088,.096,1.045),(.104,.110,.98),(.111,.113,.92),(.113,.111,.865)]
 for s,m in(('L',1),('R',-1)):
     prev='head'
@@ -53,8 +56,8 @@ def normals(V,F):
     q=np.array([f if len(f)==4 else [*f,f[-1]] for f in F]); n=np.cross(V[q[:,2]]-V[q[:,0]],V[q[:,3]]-V[q[:,1]]); o=np.zeros_like(V)
     for c in range(4): np.add.at(o,q[:,c],n)
     return o/np.maximum(np.linalg.norm(o,axis=1)[:,None],1e-12)
-def part(name,mat,V,F,uv,w,N=None,who='',occl=1.0):
-    V=np.asarray(V,float).reshape(-1,3); parts.append(dict(name=name,mat=mat,V=V,F=F,uv=uv,w=w,N=normals(V,F) if N is None else N,who=who,occl=occl))
+def part(name,mat,V,F,uv,w,N=None,who='',occl=1.0,keys=None,cov=None):
+    V=np.asarray(V,float).reshape(-1,3); parts.append(dict(name=name,mat=mat,V=V,F=F,uv=uv,w=w,N=normals(V,F) if N is None else N,who=who,occl=occl,keys=keys or {},cov=np.ones(len(V)) if cov is None else np.asarray(cov,float)))
 def grid(name,mat,P,w,tile=(8,8),step=(1,1),who='',vv=None,flip=False,occl=1.0):
     """Adds a closed grid; uv is metric so weave density stays physical. Normals come from the full resolution."""
     nv,nu=P.shape[:2]; F=G.outward(P); n=normals(P.reshape(-1,3),F).reshape(P.shape); js=np.unique(np.r_[np.arange(0,nv,step[0]),nv-1]); iS=np.arange(0,nu,step[1]); m=len(iS)
@@ -70,6 +73,23 @@ def box_uv(V,N,t):
 # ---- jacket ----
 TOR=['hips','spine','chest','clavicleL','clavicleR','upperarmL','upperarmR','neck']; Tq=cloth['torso']['P']; r0=cloth['torso']['rows']
 wt=transfer(Tq,['hips','spine','chest','clavicleL','clavicleR','neck'],16,Tq.shape[:2]); hem=np.clip((.66-Tq[...,2])/.10,0,1).reshape(-1)*.34
+# The pack's straps squash the padding under them, on the body and over the shoulders.
+def strap_path(m): return G.smooth_path([(.050*m,.100,.965),(.060*m,.070,1.02),(.066*m,.012,1.046),(.070*m,-.055,1.02),(.076*m,-.13,.95),(.086*m,-.15,.88),(.108*m,-.13,.80),(.150*m,-.05,.755),(.140*m,.05,.745),(.090*m,.115,.748)],70)
+STRAPW=np.interp(np.linspace(0,1,70),[0,.12,.5,.62,1],[.030,.038,.036,.022,.020]); STRAPS={}
+soft=Tq.copy()
+for _ in range(26): soft=(np.roll(soft,1,1)+2*soft+np.roll(soft,-1,1))/4; soft[1:-1]=(soft[:-2]+2*soft[1:-1]+soft[2:])/4
+stree=BVHTree.FromPolygons(np.concatenate([soft.reshape(-1,3),G.collar().reshape(-1,3)]).tolist(),G.outward(soft)+[[i+soft[...,0].size for i in q] for q in G.outward(G.collar())])
+for m in(1,-1):
+    p,n=G.on_surface(stree,strap_path(m),.0015); 
+    for _ in range(8): p[1:-1]=(p[:-2]+2*p[1:-1]+p[2:])/4
+    STRAPS[m]=(p,n)
+def press(P,ms=(1,-1),deep=.0055):
+    q=P.reshape(-1,3).copy()
+    for m in ms:
+        p,n=STRAPS[m]; d=((q[:,None]-p[None])**2).sum(2); k=d.argmin(1); r=q-p[k]; t=np.gradient(p,axis=0)[k]; t/=np.linalg.norm(t,axis=1)[:,None]; high=(r*n[k]).sum(1); flat=r-n[k]*high[:,None]; lat=np.linalg.norm(flat-t*(flat*t).sum(1)[:,None],axis=1); along=np.abs((flat*t).sum(1)); w=STRAPW[k]*.5
+        f=np.clip(1-(lat-w-.001)/.016,0,1); f=f*f*(3-2*f)*(along<.012)*(np.abs(high)<.05); over=high+deep; q-=n[k]*(np.maximum(over,0)*f)[:,None]
+    return q.reshape(P.shape)
+Tq=press(Tq)
 side=np.clip(Tq[...,0].reshape(-1)/.05,-1,1); front=np.clip(.6-Tq[...,1].reshape(-1)/.12*.5,.2,1); wt*=(1-hem*front)[:,None]; wt[:,IX['thighL']]+=hem*front*(.5+.5*side); wt[:,IX['thighR']]+=hem*front*(.5-.5*side)
 grid('jacket','shell',Tq,wt,(9,9),(2,2)); jtree=BVHTree.FromPolygons(Tq.reshape(-1,3).tolist(),G.outward(Tq))
 Cq=G.collar(); grid('collar','shell',Cq,transfer(Cq,['chest','neck'],10,Cq.shape[:2]),(9,9),(1,2))
@@ -82,7 +102,7 @@ pull=G.ribbon(G.smooth_path([zl[-4]+[0,-.008,0],zl[-4]+[0,-.010,-.012],zl[-4]+[0
 hemP=G.loft([(.560,.153,.121,-.022),(.566,.1585,.1265,-.022),(.580,.1585,.1265,-.022),(.587,.154,.122,-.022)],12,96,.86); w=transfer(hemP,['hips','spine'],4,hemP.shape[:2]); q=.34*np.clip(.6-hemP[...,1].reshape(-1)/.24,.2,1); sd=np.clip(hemP[...,0].reshape(-1)/.05,-1,1); w*=(1-q)[:,None]; w[:,IX['thighL']]+=q*(.5+.5*sd); w[:,IX['thighR']]+=q*(.5-.5*sd); grid('hem','trim',hemP,w,(16,16))
 for s,m in(('L',1),('R',-1)):
     fx=(lambda P:P) if m>0 else mir; arm=['chest','clavicle'+s,'upperarm'+s,'forearm'+s,'hand'+s]
-    S=fx(cloth['sleeve']['P']); grid('sleeve'+s,'shell',S,transfer(S,arm[1:],12,S.shape[:2]),(9,9),(2,2))
+    S=press(fx(cloth['sleeve']['P']),(m,)); grid('sleeve'+s,'shell',S,transfer(S,arm[1:],12,S.shape[:2]),(9,9),(2,2))
     # Sleeve crown is tacked to the shoulder of the torso.
     L=fx(cloth['leg']['P']); wl=transfer(L,['hips','thigh'+s,'shin'+s,'foot'+s],16,L.shape[:2]).reshape(*L.shape[:2],-1); lo=np.clip((np.linspace(0,1,L.shape[0])-.80)/.2,0,1)[:,None]
     ft=wl[...,IX['foot'+s]]*.55; wl[...,IX['foot'+s]]-=ft; wl[...,IX['shin'+s]]+=ft; grid('trouser'+s,'trouser',L,wl.reshape(-1,len(NAMES)),(7,7),(2,2))
@@ -106,8 +126,7 @@ hp=G.sweep(G.smooth_path([(-.022,.112,.976),(-.018,.114,.998),(.018,.114,.998),(
 tab=G.ribbon([(.034,.206,.842),(.034,.210,.834),(.034,.209,.818)],np.tile([0,1.,0],(3,1)),.006,.003); grid('tab','metal',tab,rigid(30,'pack'))
 alltree=lambda:BVHTree.FromPolygons(np.concatenate([Tq.reshape(-1,3),Cq.reshape(-1,3)]).tolist(),G.outward(Tq)+[[i+Tq[...,0].size for i in q] for q in G.outward(Cq)]); jt=alltree()
 for m in(1,-1):
-    path=G.smooth_path([(.050*m,.100,.965),(.062*m,.070,1.02),(.070*m,.010,1.048),(.074*m,-.055,1.02),(.080*m,-.13,.95),(.090*m,-.15,.88),(.112*m,-.13,.80),(.150*m,-.05,.755),(.140*m,.05,.745),(.090*m,.115,.748)],70)
-    p,n=G.on_surface(jt,path,.0055); wd=np.interp(np.linspace(0,1,70),[0,.12,.5,.62,1],[.030,.040,.038,.022,.020]); rb=G.ribbon(p,n,wd,.0095); wr=transfer(rb,['spine','chest','clavicleL','clavicleR'],10,rb.shape[:2]).reshape(70,10,-1); e=np.clip(np.r_[1-np.arange(35)/9,(np.arange(35)-25)/9],0,1)[:,None,None]; pk=np.zeros(len(NAMES)); pk[IX['pack']]=1; wr=wr*(1-e)+pk*e; grid('harness','pack',rb,wr.reshape(-1,len(NAMES)),(16,16))
+    (p,n),wd=STRAPS[m],STRAPW; rb=G.ribbon(p+n*.0012,n,wd,.0085); wr=transfer(rb,['spine','chest','clavicleL','clavicleR'],10,rb.shape[:2]).reshape(70,10,-1); e=np.clip(np.r_[1-np.arange(35)/9,(np.arange(35)-25)/9],0,1)[:,None,None]; pk=np.zeros(len(NAMES)); pk[IX['pack']]=1; wr=wr*(1-e)+pk*e; grid('harness','pack',rb,wr.reshape(-1,len(NAMES)),(16,16))
     i=40; bk=G.ribbon(p[i-3:i+4]+n[i-3:i+4]*.006,n[i-3:i+4],.030,.006); grid('buckle','rubber',bk,wr[i-3:i+4].reshape(-1,len(NAMES)))
 say('pack')
 
@@ -128,6 +147,24 @@ def head(hh,who,iris,boy):
     for n in('oris01','oris02','oris05','oris06','oris03.L','oris03.R','oris07.L','oris07.R','oris04.L','oris04.R','oris06.L','oris06.R'):
         for i,x in hh.weights.get(n,[]): lw[i]+=x
     mouth=(hh.joints['oris03.L____tail']+hh.joints['oris03.R____tail']+hh.joints['oris01____tail']+hh.joints['oris05____tail'])/4
+    LID={}; btree=BVHTree.FromPolygons(hh.v.tolist(),F); ev_,ef_,_,_=human.eyes(hh); etree=BVHTree.FromPolygons(ev_.tolist(),ef_); ray=lambda t,x,z:(lambda o:np.array(o) if o else None)(t.ray_cast(Vector((x,-.3,z)),Vector((0,1,0)))[0])
+    for m in(1,-1):
+        c,rr=eyeball(hh,m); xs=np.linspace(-1,1,61); zs=np.linspace(-.016,.016,161); got=[]
+        for x in xs:
+            open_=[]
+            for z in zs:
+                a,b_=ray(etree,c[0]+x*rr,c[2]+z),ray(btree,c[0]+x*rr,c[2]+z); open_.append(a is not None and (b_ is None or a[1]<b_[1]))
+            k=np.where(open_)[0]
+            if len(k)<2: continue
+            el=lambda i:(lambda q:np.arctan2(zs[i],-(q[1]-c[1])))(ray(etree,c[0]+x*rr,c[2]+zs[i])); edge=lambda i:(lambda q:q if q is not None else ray(etree,c[0]+x*rr,c[2]+zs[i]))(ray(btree,c[0]+x*rr,c[2]+zs[min(max(i,0),160)]))
+            got.append((x,el(k[-1]),el(k[0]),edge(k[-1]+3),edge(k[0]-3)))
+        xo=np.array([g[0] for g in got]); LID[m]=dict(c=c,r=rr,xs=xo,up=(xo,np.array([g[1] for g in got])),lo=(xo,np.array([g[2] for g in got])),ru=np.array([g[3] for g in got]),rl=np.array([g[4] for g in got]))
+        say(who,'lids',m,'open x',xo.min().round(2),xo.max().round(2),'width mm',(np.ptp(xo)*rr*1000).round(1),'height mm',((LID[m]['ru']-LID[m]['rl'])[:,2].max()*1000).round(1),'radius',(rr*1000).round(1))
+    def shut(P):
+        P=np.asarray(P); D=np.zeros_like(P)
+        for m in(1,-1):
+            q=LID[m]; k=np.where(P[:,0]*m>0)[0]; D[k]=human.blink(hh,P[k],m,q['c'],q['r'],q['up'],q['lo'])
+        return D
     ev,ef,euv,efu=human.eyes(hh); k=ev[:,0]>0; ec=(ev[k].max(0)+ev[k].min(0))/2; ec=np.array([ec[0],ev[k][:,1].min()+.0021+(np.ptp(ev[k][:,0])/2),ec[2]]); rad=np.ptp(ev[k][:,0])/2
     say(who,'eye',ec.round(4),rad.round(4),'mouth',mouth.round(4),{n:hh.joints[n+'____tail'].round(4).tolist() for n in('oris01','oris05','oris03.L')})
     fresh=lambda n:(lambda f:os.path.exists(f) and os.path.getmtime(f)>max(os.path.getmtime(os.path.join(HERE,x)) for x in('textures.py','human.py')))(os.path.join(TEX,n+'.jpg'))
@@ -140,7 +177,40 @@ def head(hh,who,iris,boy):
      C=X.skin(P,hit,(ec[0],ec[1],ec[2],rad),boy,lip); C=C*(1-seam[...,None]*.55)+np.array([.30,.11,.10])*seam[...,None]*.55
      X.image('skin_'+who,C,folder=TEX,fmt='JPEG')
     else: cached('skin_'+who)
-    part(who+'_head','skin_'+who,V,Fo,U,transfer(V,['neck','head','chest']),N,who)
+    pull=human.target('mouth-corner-puller',len(hh.v)); grin=np.stack([pull[:,0],-pull[:,2],pull[:,1]],1)*hh.scale*.95; ez0=ec[2]
+    for m in(1,-1): w=np.exp(-(((hh.v-[.040*m,-.10,ez0-.030])/[.018,.03,.014])**2).sum(1)); grin+=w[:,None]*np.array([.0012*m,-.0018,.0022])
+    part(who+'_head','skin_'+who,V,Fo,U,transfer(V,['neck','head','chest']),N,who,keys={'blink':shut(V),'smile':grin[src]})
+    # Lashes and brow hairs, one by one. Lashes ride on the lid when it closes.
+    LV=[];LF=[];LK=[]
+    def hair(store,root,d1,d2,L,rad,seg=3):
+        V_,F_,K_=store; a=np.cross(d1,[.2,.3,.9]); a/=np.linalg.norm(a); b_=np.cross(d1,a); k0=sum(len(x) for x in V_); pts=[]
+        for u in np.linspace(0,1,seg+1):
+            c=root+L*(d1*u+(d2-d1)*u*u*.5)
+            for g in range(3): pts.append(c+rad*(1-.88*u)*(a*np.cos(g*2.094)+b_*np.sin(g*2.094)))
+        V_.append(np.array(pts)); K_.append(np.repeat(root[None],len(pts),0))
+        for q in range(seg):
+            for g in range(3): e=(g+1)%3; F_.append([k0+q*3+g,k0+q*3+e,k0+q*3+3+e,k0+q*3+3+g])
+    lash=([],[],[]); unit=lambda d:np.array(d)/np.linalg.norm(d)
+    for m in(1,-1):
+        q=LID[m]
+        for n_,edge,L0,lift,rad in((62 if not boy else 46,'ru',.0072 if not boy else .0054,.62,.00017),(26,'rl',.0026,-.55,.00010)):
+            for t in np.linspace(.02,.98,n_):
+                t=np.clip(t+R.normal(0,.006),0,1); x=np.interp(t,[0,1],[q['xs'][0],q['xs'][-1]]); root=np.array([np.interp(x,q['xs'],q[edge][:,c]) for c in range(3)]); out=x*m; L=L0*(.62+.42*np.clip((out+.6)/1.4,0,1)+.1*R.normal())*(1-.5*max(0,-out-.55)); fan=.70*x+R.normal(0,.07)
+                hair(lash,root+[0,-.0002,0],unit([fan,-1,lift*.25]),unit([fan*1.5,-.62,lift*1.7]),max(L,.001),rad)
+    LV=np.concatenate(lash[0]); rt=np.concatenate(lash[2]); D=shut(rt); up_=np.zeros(len(LV),bool); 
+    for m in(1,-1): q=LID[m]; k=rt[:,0]*m>0; up_[k]=rt[k][:,2]>np.interp((rt[k][:,0]-q['c'][0])/q['r'],q['xs'],(q['ru'][:,2]+q['rl'][:,2])/2)
+    # Upper lashes swing with the lid: turn them about the eye by the angle their root travels.
+    K=np.zeros_like(LV)
+    for m in(1,-1):
+        c=LID[m]['c']; k=np.where((rt[:,0]*m>0)&up_)[0]; a0_=np.arctan2(rt[k][:,2]-c[2],-(rt[k][:,1]-c[1])); q=rt[k]+D[k]; a1_=np.arctan2(q[:,2]-c[2],-(q[:,1]-c[1])); a=(a0_-a1_)*.86; w=LV[k]-rt[k]; e=np.arctan2(w[:,2],-w[:,1])-a; d=np.linalg.norm(w[:,1:],axis=1); K[k]=q+np.stack([w[:,0],-np.cos(e)*d,np.sin(e)*d],1)-LV[k]
+    part(who+'_lashes','lash_'+who,LV,lash[1],LV[:,:2]*20,rigid(len(LV),'head'),None,who,0,keys={'blink':K,'smile':K*0})
+    brow=([],[],[]); eyz=ec[2]
+    for m in(1,-1):
+        for i in range(170 if boy else 135):
+            t=np.clip(R.beta(1.15,1.35),0,1); ax=.0105+.036*t; arch=eyz+.0185+.0050*np.sin(t*2.2)-.0022*t; wid=.0034*(1-.70*t)*(1.2 if boy else 1); z0=arch+R.normal(0,.55)*wid; o,nn,_,_=btree.ray_cast(Vector((ax*m,-.3,z0)),Vector((0,1,0)))
+            if not o: continue
+            nn=np.array(nn); nn=nn if nn[1]<0 else -nn; way=np.array([m*(.30+.75*t),0,.62*(1-t)**1.6-.26*t+.35*(arch-z0)/wid*.5+R.normal(0,.12)]); way-=nn*(way@nn); way=unit(way); hair(brow,np.array(o)-nn*.0002,unit(way+nn*.20),unit(way-nn*.10),.0062*R.uniform(.7,1.15),.00015 if boy else .00013,2)
+    BV=np.concatenate(brow[0]); part(who+'_brows','brow_'+who,BV,brow[1],BV[:,:2]*20,rigid(len(BV),'head'),None,who,0,keys={'blink':BV*0,'smile':BV*0+[0,0,.0006]})
     if hot: cached('eye_'+who)
     else: X.image('eye_'+who,X.eye(os.path.join(human.SRC,'brown_eye.png'),iris),folder=TEX,fmt='JPEG')
     par=list(range(len(ev)))
@@ -157,7 +227,7 @@ def head(hh,who,iris,boy):
             if(a,c) not in pair: pair[a,c]=len(V);V.append(ev[a]);U.append(euv[c]);Nn.append(n[a])
             q.append(pair[a,c])
         Fo.append(q)
-    part(who+'_eyes','eye_'+who,np.array(V),Fo,np.array(U),rigid(len(V),'head'),np.array(Nn),who,.35)
+    V=np.array(V); we=np.zeros((len(V),len(NAMES))); we[V[:,0]>0,IX['eyeL']]=1; we[V[:,0]<=0,IX['eyeR']]=1; part(who+'_eyes','eye_'+who,V,Fo,np.array(U),we,np.array(Nn),who,.35)
     return F
 def measure(hh):
     F=[f for f in body if hh.v[f][:,2].min()>neckline]; t=BVHTree.FromPolygons(hh.v.tolist(),F); j=hh.joints
@@ -167,15 +237,26 @@ gt=measure(h); btree=measure(b); hf=head(h,'girl',(.42,.60,.74),False); head(b,'
 say('heads')
 crown,cuff,tip,axis=G.hat(btree); cr=rigid(crown.shape[0]*crown.shape[1],'head'); Lh=np.r_[0,np.cumsum(np.linalg.norm(np.diff(crown[:,0],axis=0),axis=1))]
 grid('hat','knit',crown,cr,(9,9),(1,1),vv=Lh,who='boy'); grid('hatband','knitband',cuff,rigid(cuff.shape[0]*128,'head'),(9,9),(1,1),vv=np.r_[0,np.cumsum(np.linalg.norm(np.diff(cuff[:,0],axis=0),axis=1))],who='boy')
-V,F=G.strand_spikes(tip+axis*.024,640,.036,.0009,R); part('pompom','yarn',V,F,V[:,:2]*20,rigid(len(V),'head'),None,'boy',.5)
+pom=G.rounded([(-.0215,.006,.006,0),(-.0165,.0150,.0150,0),(0,.0225,.0225,0),(.0165,.0150,.0150,0),(.0215,.006,.006,0)],28,1,16)+tip+axis*.021; grid('pompom','fluff',pom,rigid(pom.shape[0]*28,'head'),(20,20),who='boy',occl=.4)
 # ---- hair: combed locks that follow the skull into the braids ----
-ht=BVHTree.FromPolygons(h.v.tolist(),hf); hb=BVHTree.FromPolygons(b.v.tolist(),[f for f in body if b.v[f][:,2].min()>neckline]); org=np.array([0,-.030,1.195]); a0=np.array([1.,0,0]); bx=np.cross(axis,a0); bx=bx if bx[1]>0 else -bx
+ht=BVHTree.FromPolygons(h.v.tolist(),hf); hb=BVHTree.FromPolygons(b.v.tolist(),[f for f in body if b.v[f][:,2].min()>neckline]); SK=np.array([0,-.028,1.188]); org=np.array([0,-.030,1.195]); a0=np.array([1.,0,0]); bx=np.cross(axis,a0); bx=bx if bx[1]>0 else -bx
 def scalp(tree,ang,down,lift):
     d=a0*np.sin(ang)+bx*np.cos(ang); o=org-axis*down; q=tree.ray_cast(Vector(o+d*.25),Vector(-d))[0]; q=np.array(q) if q else o+d*.07; return q+d*lift
+def card(who,pts,w,nv,bulge,tip=.8,wt=None):
+    """A thin ribbon of hair lying on the skull. cov tells the game how closely hairs stand: thin at edges and tip."""
+    C=G.smooth_path(pts,nv); T=np.gradient(C,axis=0); T/=np.linalg.norm(T,axis=1)[:,None]; N=C-SK; N-=T*(N*T).sum(1)[:,None]; N/=np.linalg.norm(N,axis=1)[:,None]; S=np.cross(T,N); u=np.linspace(0,1,nv); ww=w*np.interp(u,[0,.12,.7,1],[.7,1,1,.45+.55*tip]); P=[];NN=[];U=[];K=[]
+    off=R.uniform(0,40); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]
+    for a,x in enumerate((-.5,-.18,.18,.5)):
+        P.append(C+S*(ww*x)[:,None]+N*(bulge*(1-4*x*x))); n=N+S*x*.75; NN.append(n/np.linalg.norm(n,axis=1)[:,None]); U.append(np.c_[np.full(nv,off+w*x*26),L*9]); K.append((0.06 if a in(0,3) else 1.)*np.interp(u,[0,.06,.40 if tip<.3 else .72,1],[.55,1,1,tip]))
+    P=np.stack(P,1).reshape(-1,3); F=[]
+    for q in range(nv-1):
+        for a in range(3): b=q*4+a; F.append([b,b+1,b+5,b+4])
+    f=np.array(F[len(F)//2]); n=np.cross(P[f[1]]-P[f[0]],P[f[3]]-P[f[0]]); N_=np.stack(NN,1).reshape(-1,3)
+    if n@N_[f[0]]<0: F=[q[::-1] for q in F]
+    part('card','hair_'+who,P,F,np.stack(U,1).reshape(-1,2),rigid(len(P),'head') if wt is None else wt(P),N_,who,.75,cov=np.stack(K,1).reshape(-1))
 def lock(name,who,pts,w,d,wt,nv=17,nu=7,end=.8):
     P=G.strand(pts,w,d,nv,nu,R,end=end); grid(name,'hair_'+who,P,wt(P),(26,9),(1,1),who=who,occl=.55)
 # Girl: a full head of hair, centre parted and combed round into the braids.
-SK=np.array([0,-.028,1.188])
 def skull(d,lift):
     d=d/np.linalg.norm(d); q=ht.ray_cast(Vector(SK+d*.3),Vector(-d))[0]; return (np.linalg.norm(np.array(q)-SK) if q else .08)+lift
 def comb(p0,p1,p2,lift,n=12):
@@ -191,16 +272,36 @@ for m,s in((1,'L'),(-1,'R')):
         p=(i%44)/43 if i<44 else (i-43.5)/18.5; under=i>=44; p=np.clip(p+R.normal(0,.008),0,1); a=np.interp(p,[0,1],[np.radians(30),np.radians(208)])       # along the parting, brow to nape
         p0=np.array([.010+.05*under,-np.cos(a),np.sin(a)]); side=np.array([1.0,-.62+1.25*p,.52-.55*p])
         if p>.55: side=side*(1-(p-.55)/.45)+np.array([.50,.95,-.15])*((p-.55)/.45)
-        P=comb(p0*M,side*M,rd,.0040-.0012*under+R.normal(0,.0005)); P=np.concatenate([P,[root+R.normal(0,.0035,3)]])
-        lock('hair','girl',P[[0,1,2,3,5,6,8,9,10,11,12]],.0100*R.uniform(.9,1.2),.0027,lambda P:rigid(P.shape[0]*P.shape[1],'head'),20,7)
-    # Soft strands escape at the temples.
-    for i in range(11):
-        y0=-.082+.0045*i; q=np.array(ht.find_nearest(Vector((.066*m,y0,hairline(y0)+.004)))[0]); z=lambda k,dx,dy:np.array(ht.find_nearest(Vector((q[0],q[1]+dy,q[2]-k)))[0])+[.0035*m+dx*m,-.001,0]
-        L=R.uniform(.022,.052); lock('wisp','girl',[q+[.002*m,0,.002],z(L*.35,.001,R.normal(0,.002)),z(L*.7,.002,R.normal(.002,.003)),z(L,.003,R.normal(.004,.004))],.0022*R.uniform(.5,1.2),.0011,lambda P:rigid(P.shape[0]*P.shape[1],'head'),14,6,.1)
+        P=comb(p0*M,side*M,rd,.0026-.0010*under+R.normal(0,.0004)); P=np.concatenate([P,[root+R.normal(0,.0035,3)]])
+        card('girl',P[[0,1,2,3,5,6,8,9,10,11,12]],.0155*R.uniform(.9,1.2),18,.0006)
+    # Finer locks lie over them, a few of them not quite in line, and single hairs stand off.
+    for i in range(330):
+        fly=i>=250; p=R.uniform(0,1); a=np.interp(p,[0,1],[np.radians(27),np.radians(208)]); start=R.uniform(0,.10)
+        p0=np.array([.012+start*.6,-np.cos(a),np.sin(a)]); side=np.array([1.0,-.62+1.25*p,.52-.55*p])+R.normal(0,.022 if not fly else .10,3)
+        if p>.55: side=side*(1-(p-.55)/.45)+np.array([.50,.95,-.15])*((p-.55)/.45)
+        end=rd+R.normal(0,.05 if not fly else .16,3)*[1,1,1]; P=comb(p0*M,side*M,end,.0038+abs(R.normal(0,.0011 if not fly else .0034))); q=None if fly else [root+R.normal(0,.006,3)]
+        P=P if q is None else np.concatenate([P,q]); P=P[:R.integers(7,len(P)+1)] if fly else P
+        card('girl',P,(.0052*R.uniform(.6,1.5)) if not fly else .0011,16 if not fly else 12,.0004,tip=.55 if not fly else .1)
+    # A soft, side-swept fringe breaks up the hairline.
+    for i in range(64):
+        t=R.uniform(0,1)**.8; x0=.002+.010*R.uniform(0,1); y0=np.interp(t,[0,1],[-.100,-.070]); z0=hairline(y0)+.016; L=R.uniform(.55,1.05); far=np.array([.050+.018*R.uniform(-.3,1),-.098+.040*t,1.206-.030*L-.012*t]); mid=np.array([.022+.018*L,-.122+.012*t,1.238-.006*t-.006*L])
+        pts=[]
+        for u in np.linspace(0,1,9):
+            q=np.array([x0,y0,z0])*(1-u)**2+2*u*(1-u)*mid+far*u*u; o=np.array(ht.find_nearest(Vector(q*[m,1,1]))[0]); n=o-SK; n/=np.linalg.norm(n); pts.append(o+n*(.0036+.0035*np.sin(np.pi*u)*R.uniform(.5,1.2)+.0012*u))
+        card('girl',np.array(pts),.0036*R.uniform(.5,1.6),14,.0003,tip=.05)
+    # Short new hairs in the middle of the forehead, falling to either side.
+    for i in range(22):
+        x0=R.uniform(-.004,.016); y0=-.099; L=R.uniform(.016,.040); lean=R.uniform(.25,1.1); pts=[]
+        for u in np.linspace(0,1,7): o=np.array(ht.find_nearest(Vector(((x0+lean*L*u*u*.9)*m,y0-.004,hairline(y0)+.012-L*u*(1-.25*u))))[0]); n=o-SK; n/=np.linalg.norm(n); pts.append(o+n*(.0024+.0040*np.sin(np.pi*min(1,u*.8))*R.uniform(.5,1.2)))
+        card('girl',np.array(pts),.0026*R.uniform(.5,1.5),11,.0002,tip=.03)
+    # Wisps at the temples and nape.
+    for i in range(26):
+        nape=i>=16; y0=R.uniform(.02,.05) if nape else R.uniform(-.084,-.040); q=np.array(ht.find_nearest(Vector((.066*m if not nape else .04*m,y0,hairline(y0)+.004)))[0]); L=R.uniform(.016,.046); curl=R.normal(0,.004); pts=[q+[.0025*m,0,.004]]
+        for k in(.3,.6,.85,1): o=np.array(ht.find_nearest(Vector((q[0],q[1]+curl*k*2,q[2]-L*k)))[0]); n=o-SK; n[2]*=.3; n/=np.linalg.norm(n); pts.append(o+n*(.0028+.0035*k*k*R.uniform(.4,1.3)))
+        card('girl',np.array(pts),.0021*R.uniform(.5,1.4),10,.0002,tip=.05)
     # Ear muff: plush over a padded shell.
     ear=h.v[[i for f in hf for i in f if h.v[i][0]*m>.0]]; ear=ear[np.argsort(-ear[:,0]*m)[:40]].mean(0); mc=ear+[.004*m,-.002,.002]
-    V,F=G.strand_spikes(np.zeros(3),1150,.0375,.00095,R); part('muff','plush',V*[.52,1,1.04]+mc+[.004*m,0,0],F,V[:,:2]*20,rigid(len(V),'head'),None,'girl',.45)
-    core=G.rounded([(-.031,.010,.012,0),(-.024,.0165,.024,0),(0,.0185,.0335,0),(.024,.0165,.024,0),(.031,.010,.012,0)],28,1,14)+mc; grid('muffcore','plush',core,rigid(core.shape[0]*28,'head'),(20,20),who='girl',occl=.5)
+    core=G.rounded([(-.031,.010,.012,0),(-.024,.0165,.024,0),(0,.0185,.0335,0),(.024,.0165,.024,0),(.031,.010,.012,0)],28,1,14)+mc; grid('muffcore','fluff',core,rigid(core.shape[0]*28,'head'),(20,20),who='girl',occl=.5)
     if m>0: muff=mc
 ang=np.linspace(-1,1,41)*np.radians(98); BP=[]
 for a in ang:
@@ -219,10 +320,11 @@ for m,s in((1,'L'),(-1,'R')):
     for P in G.tuft(Cc[-1]-d*.2,d,.062,.0085,30,R): grid('tail','hair_girl',P,wbr(P),(26,9),who='girl',occl=.6)
     e=G.sweep([Cc[-1]-d*1.1,Cc[-1]+d*.1],[(0,.0088,.0078),(.5,.0098,.0088),(1,.0088,.0078)],7,16); grid('band','trim',e,wbr(e),(30,30),who='girl')
     # Boy: short layered hair showing below the hat.
-    for i,ang in enumerate(np.linspace(0,1.86,30)):
-        for layer in range(2):
-            g=(ang+R.normal(0,.03))*m; ln=np.interp(abs(g),[0,.9,1.35,1.6,1.9],[.036,.034,.012,.018,.026])*R.uniform(.8,1.1); p0=scalp(hb,g,-.016,.004); p1=scalp(hb,g,ln*.35,.0055+.002*layer); p2=scalp(hb,g+.05*m,ln*.75,.005+.002*layer); p3=scalp(hb,g+R.normal(.08,.05)*m,ln,.003)
-            lock('hair','boy',[p0,p1,p2,p3],.0056*R.uniform(.7,1.2),.0026,lambda P:rigid(P.shape[0]*P.shape[1],'head'),11,6,.2)
+    for i,ang in enumerate(np.linspace(0,1.9,46)):
+        for layer in range(4):
+            g=(ang+R.normal(0,.04))*m; ln=np.interp(abs(g),[0,.9,1.35,1.6,1.9],[.040,.038,.017,.024,.030])*R.uniform(.7,1.15); sw=R.normal(.10,.07)*m
+            pts=[scalp(hb,g+sw*k*k,-.018+(ln+.018)*k,.0030+.0012*layer+.0045*np.sin(np.pi*k*.75)*R.uniform(.5,1.2)) for k in(0,.25,.5,.75,1)]
+            card('boy',np.array(pts),.0068*R.uniform(.5,1.4),11,.0004,tip=.05)
 say('hair')
 
 # ---- materials ----
@@ -234,7 +336,7 @@ hc,hn=X.hair(); IM['hair_n']=X.image('hair_n',hn,True,TEX,'JPEG'); IM['hair_c']=
 g=hc.mean(2,keepdims=True); IM['hairb_c']=X.image('hairb_c',np.clip(np.array([.33,.21,.13])*(.25+1.15*g),0,1),False,TEX,'JPEG')
 for k in('skin_girl','skin_boy','eye_girl','eye_boy'): IM[k]=bpy.data.images[k]
 lin=lambda c:tuple(((np.array(c)+.055)/1.055)**2.4)
-SPEC={'shell':((.60,.13,.29),'nylon',None,.8),'trim':((.13,.12,.17),'cordura',None,.8),'trouser':((.215,.20,.29),'twill',None,.55),'knit':((.17,.60,.60),'knit','knit_c',.9),'knitband':((.93,.91,.86),'knit','knit_c',.9),'yarn':((.95,.93,.88),None,None,0),'plush':((.10,.10,.108),None,None,0),'fleece':((.17,.55,.56),'fleece','fleece_c',.6),'glove':((.15,.47,.49),'fleece','fleece_c',.45),'boot':((.36,.25,.19),'cordura',None,.6),'rubber':((.13,.125,.13),'rubber',None,.4),'pack':((.14,.30,.36),'cordura',None,.8),'metal':((.70,.70,.68),None,None,0),'skin_girl':(None,None,'skin_girl',0),'skin_boy':(None,None,'skin_boy',0),'eye_girl':(None,None,'eye_girl',0),'eye_boy':(None,None,'eye_boy',0),'hair_girl':(None,'hair','hair_c',.9),'hair_boy':(None,'hair','hairb_c',.9)}
+SPEC={'shell':((.60,.13,.29),'nylon',None,.8),'trim':((.13,.12,.17),'cordura',None,.8),'trouser':((.215,.20,.29),'twill',None,.55),'knit':((.17,.60,.60),'knit','knit_c',.9),'knitband':((.93,.91,.86),'knit','knit_c',.9),'fluff':((.93,.90,.84),None,None,0),'lash_girl':((.15,.095,.07),None,None,0),'lash_boy':((.12,.075,.055),None,None,0),'brow_girl':((.50,.37,.24),None,None,0),'brow_boy':((.24,.155,.10),None,None,0),'plush':((.10,.10,.108),None,None,0),'fleece':((.17,.55,.56),'fleece','fleece_c',.6),'glove':((.15,.47,.49),'fleece','fleece_c',.45),'boot':((.36,.25,.19),'cordura',None,.6),'rubber':((.13,.125,.13),'rubber',None,.4),'pack':((.14,.30,.36),'cordura',None,.8),'metal':((.70,.70,.68),None,None,0),'skin_girl':(None,None,'skin_girl',0),'skin_boy':(None,None,'skin_boy',0),'eye_girl':(None,None,'eye_girl',0),'eye_boy':(None,None,'eye_boy',0),'hair_girl':(None,'hair','hair_c',.9),'hair_boy':(None,'hair','hairb_c',.9)}
 MAT={}
 for name,(col,nm,cm,ns) in SPEC.items():
     m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; bs=nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value={'yarn':.95,'plush':.9,'metal':.35}.get(name,.52 if 'skin' in name else .12 if 'eye' in name else .46 if 'hair' in name else .8); bs.inputs['Metallic'].default_value=.8 if name=='metal' else 0
@@ -253,7 +355,7 @@ dirs=np.array([[np.sqrt(1-z*z)*np.cos(i*2.39996),np.sqrt(1-z*z)*np.sin(i*2.39996
 def occlusion(who):
     ps=[p for p in parts if p['who'] in('',who)]; V=np.concatenate([p['V'] for p in ps]); F=[];o=0
     for p in ps:
-        if p['mat'] not in('yarn','plush'): F+=[[i+o for i in q] for q in p['F']]
+        if p['mat'][:4] not in('fluf','lash','brow','plus') and p['name']!='card': F+=[[i+o for i in q] for q in p['F']]
         o+=len(p['V'])
     t=BVHTree.FromPolygons(V.tolist(),F)
     for p in ps:
@@ -277,7 +379,11 @@ def build(key,ps):
     who,mat=key; V=np.concatenate([p['V'] for p in ps]); N=np.concatenate([p['N'] for p in ps]); U=np.concatenate([p['uv'] for p in ps]); A=np.concatenate([p['ao'] for p in ps]); w=np.concatenate([p['w'] for p in ps]); F=[];o=0
     for p in ps: F+=[[i+o for i in q] for q in p['F']]; o+=len(p['V'])
     ob=G.mesh((who+'_' if who else '')+mat.replace('_girl','').replace('_boy',''),V,F); m=ob.data; m.materials.append(MAT[mat]); m.shade_smooth(); li=np.empty(len(m.loops),int); m.loops.foreach_get('vertex_index',li)
-    uv=m.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv',U[li].astype(np.float32).ravel()); c=m.color_attributes.new('Color','FLOAT_COLOR','POINT'); c.data.foreach_set('color',np.c_[A,A,A,np.ones(len(A))].astype(np.float32).ravel()); m.normals_split_custom_set_from_vertices(N.tolist())
+    uv=m.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv',U[li].astype(np.float32).ravel()); c=m.color_attributes.new('Color','FLOAT_COLOR','POINT'); cv_=np.concatenate([p['cov'] for p in ps]); c.data.foreach_set('color',np.c_[A,A,A,cv_].astype(np.float32).ravel()); m.normals_split_custom_set_from_vertices(N.tolist())
+    names_=sorted({k for p in ps for k in p['keys']})
+    if names_:
+        ob.shape_key_add(name='Basis',from_mix=False)
+        for k in names_: q=ob.shape_key_add(name=k,from_mix=False); q.data.foreach_set('co',(V+np.concatenate([p['keys'].get(k,np.zeros_like(p['V'])) for p in ps])).astype(np.float32).ravel())
     top=np.argsort(-w,1)[:,:4]
     for k,n in enumerate(NAMES):
         x=np.where((top==k).any(1)&(w[:,k]>.004))[0]

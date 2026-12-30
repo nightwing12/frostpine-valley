@@ -95,6 +95,16 @@ const parts={
   }
  },
  // A snowman in the lane is smashed: it slows the tube, falls to pieces, and the pieces come to rest on the snow.
+ // Deep snow lies in every outdoor area, clear of the trails, and children wade, sink and climb out there too.
+ async drifts(page){
+  const r=await page.evaluate(()=>{quiet();const g=frostpine,out={count:g.drifts.map(l=>l.length),walked:[]};
+   for(const i of [3,1,2,5]){const o=g.drifts[i].find(o=>!o.pocket),run=(n)=>{let l;for(let k=0;k<n;k++){now-=50-1000/30;l=step()}return l}
+    g.arrive({to:i,arrive:[o.x,o.z+o.far+1.2,0],say:''});const start=run(8),k=g.keys();k.KeyW=1;let label='',low=0,slow=9,y0=g.runs.height(o.x,o.z)
+    for(let q=0;q<260&&label!=='Deep snow';q++)label=run(1);run(26);const s=g.get();slow=Math.hypot(s.vx,s.vz);for(let a=-.5;a<=.5;a+=.05)for(let b=-.2;b<=1;b+=.05)low=Math.min(low,g.field.read(s.x+a,s.z+b));k.KeyW=0;out.walked.push([i,label,+slow.toFixed(2),+low.toFixed(3),+(y0-g.runs.height(o.x,o.z+o.far+1)).toFixed(2)])}
+   const p=g.drifts[3].find(o=>o.pocket);g.arrive({to:3,arrive:[p.x,p.z,0],say:''});for(let q=0;q<60;q++)step();out.sunk=g.get().sink;const k=g.keys();k.Space=1;for(let q=0;q<200;q++)step();k.Space=0;for(let q=0;q<30;q++)step();out.free=g.get().sink;return out})
+  assert.ok(r.count[0]>=3&&r.count[3]>=20&&[1,2,5].every(i=>r.count[i]>=3),JSON.stringify(r));for(const [i,label,speed,low] of r.walked)assert.ok(label==='Deep snow'&&speed<1.2&&low<-.10,'wading in area '+i+' '+JSON.stringify(r))
+  assert.ok(r.sunk>.5&&r.free<.1,'sinks into a pocket in the forest and climbs out '+JSON.stringify(r));return 'drifts per area '+r.count.join('/')
+ },
  async smash(page){
   const r=await page.evaluate(()=>{quiet();const g=frostpine,p=g.play;g.visit(0);step();const z=-16;p.build(14,z,Math.PI);const out={men:p.men.length};onkeydown({code:'Space'});let last=null,n=0
    while(n++<2500){now-=50-1000/60;const s=g.get(),v=Math.hypot(s.vx,s.vz),before=p.men.length;step();if(before&&!p.men.length){const w=g.get();out.before=v;out.after=Math.hypot(w.vx,w.vz);out.gap=Math.abs(w.z-z)}if(!g.get().ride)break}

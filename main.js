@@ -4,6 +4,7 @@ import {SUN_DIR,skyMaterial,skyTime,rockface,cardLight,pondIce,pondMirror} from 
 import {film as pictures} from './film.js'
 import {weather} from './weather.js'
 import {soundscape} from './audio.js'
+import {deep,heap,drifts,pockets} from './drifts.js'
 import {snowfield,silhouette} from './snowfield.js'
 import {createRuns,powderSpray,RUNS,NEEDED} from './runs.js'
 import {TRAILS,PATHS,GUIDE,sign,snag} from './woods.js'
@@ -57,8 +58,8 @@ snow.onBeforeCompile=shader=>{
  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
  diffuseColor.rgb=vec3(.86,.885,.92)*clamp(1.+(dot(diffuseColor.rgb,vec3(.333))/.385-1.)*.85,.72,1.12);`)
 }
-const pond=(x,z)=>hypot((x+9)/9,z/10),deep=(x,z)=>hypot((x-6)/6,(z-5)/9),hill=z=>12*T.MathUtils.smoothstep(-z,1,35)
-const valleyLand=(x,z)=>hill(z)*exp(-Math.pow((x-14)/13,4))+.48*clamp((1-deep(x,z))*5,0,1)+(.085*sin(x*1.4+sin(z))+.06*cos(z*2+x)+.12*sin(x*.6+z*.5))*clamp((pond(x,z)-1)*5,0,1)*clamp(abs(x-14)/5,0,1)-.15*clamp((1.04-pond(x,z))*14,0,1)
+const pond=(x,z)=>hypot((x+9)/9,z/10),firstDrift=(x,z)=>hypot((x-6)/6,(z-5)/9),hill=z=>12*T.MathUtils.smoothstep(-z,1,35)
+const valleyLand=(x,z)=>hill(z)*exp(-Math.pow((x-14)/13,4))+.48*clamp((1-firstDrift(x,z))*5,0,1)+heap(x,z)+(.085*sin(x*1.4+sin(z))+.06*cos(z*2+x)+.12*sin(x*.6+z*.5))*clamp((pond(x,z)-1)*5,0,1)*clamp(abs(x-14)/5,0,1)-.15*clamp((1.04-pond(x,z))*14,0,1)
 function valleyHeight(x,z){return blend(0,x,z,valleyLand,noise)}
 const height=(x,z)=>runs?runs.height(x,z):valleyHeight(x,z)
 let runs=null
@@ -167,9 +168,9 @@ hint.onclick=()=>{if(!stuck)primary()}
 hint.onpointerdown=e=>{hint.setPointerCapture(e.pointerId);pressing=true}
 hint.onpointercancel=hint.onlostpointercapture=hint.onpointerup=()=>pressing=false
 function powder(dt,pad){
- const distance=hypot(x-5,z-7)
- if(distance>2.35)escaped=false
- if(distance<1.85&&!escaped&&!stuck&&!ride){
+ let distance=99;for(const p of pockets())if(p.area===(runs?.current||0))distance=Math.min(distance,hypot(x-p.x,z-p.z)-p.r)
+ if(distance>.5)escaped=false
+ if(distance<0&&!escaped&&!stuck&&!ride){
   stuck=true;climb=0;buriedFor=0;vx=vz=0
  }
  if(stuck){
@@ -402,7 +403,7 @@ function roosts(){
  else{out.push(...here.perches);const o=runs.run;for(const t of trees.filter(t=>t[3]).slice(0,60)){const u=t[0]+1.6,v=t[1]+.8;if(room(u,v,.3))out.push([u,down(u,v),v,down])}void o}
  return out}
 const settleBirds=()=>flight.enter(runs.current===4?[]:roosts(),runs.current===4?[]:runs.scenery().seats||valleySeats,x,z)
-play=snowPlay(scene,{field,spray,rigged:()=>pose.state.model==='rigged'?pose.rigged():null,height,pond,deep:(u,v)=>runs.current?9:deep(u,v),trees:()=>trees,cabin:[4.05,2.65,3.1],noise,toast,shadows:()=>r.shadowMap.needsUpdate=true,startle:(u,v)=>wild.startle(u,v),sound})
+play=snowPlay(scene,{field,spray,rigged:()=>pose.state.model==='rigged'?pose.rigged():null,height,pond,deep,trees:()=>trees,cabin:[4.05,2.65,3.1],noise,toast,shadows:()=>r.shadowMap.needsUpdate=true,startle:(u,v)=>wild.startle(u,v),sound})
 settleBirds()
 // Animals call now and then from where they are; one that notices the child sounds the alarm, and running hooves are heard.
 let callIn=4;const mood=new WeakMap(),beat=new WeakMap();function voices(dt){
@@ -470,7 +471,7 @@ if(!ride&&!stuck&&!between&&play&&!play.act&&!doing.lock)for(const p of TRAILS[r
 cam.updateMatrixWorld();frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));wild.update(dt,t,x,z,hypot(vx,vz));flight.update(dt,t)
 if(!indoors())play.wreck.update(dt,ride?sled:null);spray.step(dt);jolt=T.MathUtils.damp(jolt,0,7,dt)
 let top=atTop()
-label.textContent=stuck?'Snow pocket':ride?runs.run.ride:top?runs.run.top:runs.current?runs.run.name:ice?'Frozen pond':drift?'Deep snow':z<-4&&abs(x-14)<5?'Tubing hill':'Snow meadow'
+label.textContent=stuck?'Snow pocket':ride?runs.run.ride:top?runs.run.top:drift&&!indoors()?'Deep snow':runs.current?runs.run.name:ice?'Frozen pond':z<-4&&abs(x-14)<5?'Tubing hill':'Snow meadow'
 {const text=ride?'Riding…':top&&runs.unlocked(runs.current)?'Ride tube　›':'↗　'+RUNS[choice].name;if(btn.textContent!==text)btn.textContent=text}
 {const next=indoors()?den().hint(x,z):play.hintText();hint.hidden=ride||boarding||play.busy||peek>.4||!next&&!(top&&runs.unlocked(runs.current));hint.textContent=(pad.active?'A / Cross':touch?'Tap':'Press E')+(next?' to '+next:' to ride')}labels()
 if(stuck){
@@ -600,5 +601,5 @@ if(tour)started.then(()=>{
 })
 
 // Read-only hooks for the automated checks, plus direct placement when ?debug is present.
-window.frostpine={film,sound,tube,camera:cam,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
+window.frostpine={drifts,deep,film,sound,tube,camera:cam,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
  ...(new URLSearchParams(location.search).has('debug')?{place(nx,nz,ny=0,np=-.18){reset();x=nx;z=nz;yaw=ny;pitch=np;eye=height(x,z)+1.19},stand(nx,nz,ny=yaw){x=nx;z=nz;yaw=ny;vx=vz=0},look(ny,np=pitch){yaw=ny;pitch=np},cam,zoom(v){zoom=v}}:{})}
