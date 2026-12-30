@@ -138,7 +138,7 @@ export function explorer(scene,{onReady,onError}){
   else feet({x,z,dt,snap,sample,stamp,ice,speed,sa,ca,gaitW,stance,go,drift,free:doing?.free||0,hold:!!doing?.pose})
   if(doing?.hands)for(const k of ['L','R'])act.reach(k,doing.hands[k])
   hair(dt,snap,ride,doing?.lie||0)
-  rig.face.update(dt,{ride,speed,act:!!doing,drift});snowy.value=damp(snowy.value,s.warm?-.06:drift||doing?.lie>.5?.50:.10,s.warm?.5:drift||doing?.lie>.5?.55:.03,dt)
+  rig.face.update(dt,{camera:s.camera||null,head:bones.head,ride,speed,act:!!doing,drift});snowy.value=damp(snowy.value,s.warm?-.06:drift||doing?.lie>.5?.50:.10,s.warm?.5:drift||doing?.lie>.5?.55:.03,dt)
  }
 
  function sole(leg,sample,pitch,yaw,out){

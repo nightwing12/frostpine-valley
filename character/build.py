@@ -366,7 +366,7 @@ def occlusion(who):
             for i in range(len(n)):
                 k=t.ray_cast(Vector(O[i]),Vector(D[i]),.10)[3]
                 if k is not None: acc[i]+=d[2]*(1-k/.10)**.6
-        p['ao']=1-np.clip(acc/dirs[:,2].sum(),0,.75)*p['occl']*(.72 if p['mat']=='shell' else 1)
+        p['ao']=1-np.clip(acc/dirs[:,2].sum(),0,.75)*p['occl']*(.42 if p['mat']=='shell' else 1)
 occlusion('girl'); occlusion('boy'); say('occlusion')
 
 # ---- armature ----

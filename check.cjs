@@ -204,6 +204,16 @@ const parts={
   const wipe=page.locator('#prints button',{hasText:/Delete|Really/}).first();await wipe.click();assert.equal(await page.locator('#prints img').count(),2,'deleting asks first');await wipe.click();await page.waitForFunction(()=>document.querySelectorAll('#prints img').length===1,null,{polling:60})
   return Math.round(first.size/1024)+' KB photo of '+first.name
  },
+ // A selfie: the child turns to the lens, strikes every pose, is photographed by name with whoever is behind, and walks off again.
+ async selfie(page){
+  const r=await page.evaluate(()=>{const g=frostpine,out={poses:[]},run=n=>{for(let i=0;i<n;i++){now-=50-1000/30;step()}};quiet();g.arrive({to:0,arrive:[2,16,2.9],say:''});g.play.build(2.6,20.5,0);run(5);onkeydown({code:'KeyT'});run(60)
+   const facing=()=>{const h=g.rig().rig.bones.head,q=h.getWorldQuaternion(g.camera.quaternion.clone()),f=g.camera.position.clone().set(0,0,1).applyQuaternion(q),t=g.camera.position.clone().sub(h.getWorldPosition(g.camera.position.clone())).normalize();return f.dot(t)}
+   out.on=g.selfie.on&&g.selfie.ready;out.facing=facing();out.far=g.camera.position.distanceTo(g.rig().rig.bones.head.getWorldPosition(g.camera.position.clone()));for(let i=0;i<4;i++){out.poses.push(g.selfie.pose);onkeydown({code:'KeyQ'});run(30)}out.ball=g.play.mode;out.who=g.album.subject?.name;return out})
+  assert.ok(r.on&&r.facing>.93&&r.far>.8&&r.far<1.6,JSON.stringify(r));assert.equal(new Set(r.poses).size,4);assert.equal(r.ball,'none','Q changes the pose, not the snowball');assert.equal(r.who,'Selfie with a snowman')
+  await page.evaluate(()=>{const p=frostpine.selfie;onkeydown({code:'Space',preventDefault(){}});step()});await page.waitForFunction(()=>frostpine.album.list.length===1,null,{polling:60});assert.equal(await page.evaluate(()=>frostpine.album.list[0].name),'Selfie with a snowman')
+  const off=await page.evaluate(()=>{const g=frostpine,k=g.keys(),a=g.get();k.KeyW=1;for(let i=0;i<40;i++)step();k.KeyW=0;const b=g.get();onkeydown({code:'KeyT'});step();const again=g.selfie.on;g.visit(0);step();return {moved:Math.hypot(b.x-a.x,b.z-a.z),again,on:g.selfie.on}})
+  assert.ok(off.moved>.5&&off.again&&!off.on,'walking off or going somewhere ends it '+JSON.stringify(off))
+ },
  async cabin(page){
   await page.evaluate(()=>quiet());const area=()=>page.evaluate(()=>frostpine.runs.current),until=async n=>{for(let i=0;i<120&&await area()!==n;i++)await page.waitForTimeout(50);assert.equal(await area(),n);for(let i=0;i<200&&await page.evaluate(()=>!!frostpine.get().between);i++)await page.waitForTimeout(50);await page.evaluate(()=>{step();step()})}
   assert.ok(await page.evaluate(()=>{frostpine.arrive({to:0,arrive:[-10,-9.2,0],say:''});for(let i=0;i<4000&&!g_ready();i++)step();return stroll([[-9.4,-11.2],[-10,-12.6]]);function g_ready(){return frostpine.crossed().includes(4)}}),'walks in at the door');await until(4);assert.equal(await page.evaluate(()=>window.veiled||0),0,'no white-out at the door')

@@ -32,6 +32,7 @@ A small, peaceful winter playground in the browser. Open `index.html` directly (
 | Climb out of the snow | Hold Space | Hold A | Hold Cross | Hold the prompt |
 | Girl or boy | Buttons | X | Square | Places menu |
 | Return | R | B | Circle | – |
+| Selfie (Q changes pose, Space takes it) | T | D-pad up | D-pad up | Selfie button |
 | Sound on or off | M | – | – | Places menu |
 
 Phones and tablets are detected and get touch controls plus `game.lite.js`, a lighter build. Add `?mobile` or `?desktop` to override.
@@ -50,6 +51,7 @@ On computers the scene is drawn in linear light and developed by `film.js`, so m
 | `weather.js`, `audio.js` | Chimney smoke, breath and lamplight; every sound and animal voice, made live without files |
 | `debris.js` | A snowman breaking up |
 | `drifts.js` | Where the deep snow lies in every area, and the pockets a child sinks into |
+| `selfie.js` | Selfies: poses, and turning the child to face the camera |
 | `person.js` | How skin, eyes, hair, fur and clothes are drawn; blinking, glancing and smiling |
 | `explorer.js`, `acts.js` | Rigged child: gait, foot contact, braids, whole-body actions, hands |
 | `snowfield.js` | Snow that can be pressed and piled up |

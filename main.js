@@ -5,6 +5,7 @@ import {film as pictures} from './film.js'
 import {weather} from './weather.js'
 import {soundscape} from './audio.js'
 import {deep,heap,drifts,pockets} from './drifts.js'
+import {selfies} from './selfie.js'
 import {snowfield,silhouette} from './snowfield.js'
 import {createRuns,powderSpray,RUNS,NEEDED} from './runs.js'
 import {TRAILS,PATHS,GUIDE,sign,snag} from './woods.js'
@@ -17,7 +18,7 @@ const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.06,760),r=new T.WebG
 document.body.append(r.domElement)
 // Everything is drawn in linear light. film.js develops it, so nothing else may convert colours.
 if(!LITE)r.outputColorSpace=T.LinearSRGBColorSpace;r.info.autoReset=false
-const film=pictures(r),sound=soundscape()
+const film=pictures(r),sound=soundscape(),selfie=selfies()
 const ceiling=()=>Math.min(2,Math.sqrt((LITE?1500000:4600000)/(innerWidth*innerHeight)),Math.max(1.3,devicePixelRatio))
 // Upright phones get a taller field of view, so the valley does not feel like a slot.
 const wide=()=>70+16*clamp((1-innerWidth/innerHeight)/.5,0,1),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));let view=70
@@ -180,10 +181,10 @@ function powder(dt,pad){
  }
  sink=T.MathUtils.damp(sink,stuck?body.sunk(climb):0,climb>0?14:8,dt)
 }
-function reset(top=false){boarding=null;body?.stop();parked=null;const run=runs?.enter(top?choice:0)||RUNS[0];play?.reset(top?choice:0);if(runs)trees=runs.trees()||valleyTrees;wild?.enter(runs.current);stuck=escaped=pressing=false;buriedFor=climb=sink=0;snap=true;x=top?run.start[0]:0;z=top?run.start[1]:17;yaw=top?PI:0;pitch=top?-.34:-.18;vx=vz=0;ride=false;eye=height(x,z)+1.19;sway=0;if(wild)settleBirds()}
+function reset(top=false){boarding=null;selfie.stop();body?.stop();parked=null;const run=runs?.enter(top?choice:0)||RUNS[0];play?.reset(top?choice:0);if(runs)trees=runs.trees()||valleyTrees;wild?.enter(runs.current);stuck=escaped=pressing=false;buriedFor=climb=sink=0;snap=true;x=top?run.start[0]:0;z=top?run.start[1]:17;yaw=top?PI:0;pitch=top?-.34:-.18;vx=vz=0;ride=false;eye=height(x,z)+1.19;sway=0;if(wild)settleBirds()}
 // Walk through to the next area behind a short white-out.
 let between=0;const veil=document.createElement('div');veil.style.cssText='position:absolute;inset:0;background:#e6eff8;opacity:0;pointer-events:none;transition:opacity .32s;display:grid;place-items:center;font:500 22px Georgia,serif;color:#173f63;text-align:center;padding:30px';document.body.append(veil)
-function arrive(p){boarding=null;body.stop();parked=null;runs.enter(p.to);play.reset(p.to);trees=runs.trees()||valleyTrees;wild.enter(p.to);stuck=escaped=pressing=ride=false;buriedFor=climb=sink=0;snap=true;[x,z,yaw]=p.arrive;pitch=-.12;vx=vz=0;eye=height(x,z)+1.19;sway=0;const first=p.to===5&&runs.discover();if(RUNS[p.to]&&runs.unlocked(p.to))choice=p.to;settleBirds();toast(first?'🎉 You discovered Moose Mountain! The wildest ride of them all is yours':p.say,first?9:4.2);show()}
+function arrive(p){boarding=null;selfie.stop();body.stop();parked=null;runs.enter(p.to);play.reset(p.to);trees=runs.trees()||valleyTrees;wild.enter(p.to);stuck=escaped=pressing=ride=false;buriedFor=climb=sink=0;snap=true;[x,z,yaw]=p.arrive;pitch=-.12;vx=vz=0;eye=height(x,z)+1.19;sway=0;const first=p.to===5&&runs.discover();if(RUNS[p.to]&&runs.unlocked(p.to))choice=p.to;settleBirds();toast(first?'🎉 You discovered Moose Mountain! The wildest ride of them all is yours':p.say,first?9:4.2);show()}
 function travel(p){if(between||ride)return;between=1;veil.textContent=p.to===4?'Stamping the snow off your boots…':p.to===5?'Squeezing between the trees…':'On the way…';veil.style.opacity=1;setTimeout(async()=>{between=2;arrive(p);await new Promise(f=>setTimeout(f,60));for(let i=0;i<60&&scans.some(t=>!t.image);i++)await new Promise(f=>setTimeout(f,25));try{await Promise.race([r.compileAsync(scene,cam),new Promise(f=>setTimeout(f,9000))])}catch{}between=0;requestAnimationFrame(()=>veil.style.opacity=0)},340)}
 // On foot there is no white-out: the two areas share a lane, and in the middle of it the child, the camera,
 // the footprints and any snowball move from one copy to the other between two frames.
@@ -276,10 +277,15 @@ const shiftFrom=[0,0]
 // Go to the top of a hill, if it has been opened.
 function visit(i){if(ride||i===5&&!runs.unlocked(5))return;if(!runs.unlocked(i)){const left=NEEDED-runs.rides()[i-1];toast(left>0&&runs.unlocked(i-1)?`${RUNS[i].name} opens after ${left} more ride${left===1?'':'s'} down ${RUNS[i-1].name}`:`Open ${RUNS[i-1].name} first`);return}choice=i;reset(true);show()}
 btn.onclick=()=>{if(ride)return;if(atTop())board();else visit(choice);btn.blur()}
-onkeydown=e=>{if(album.open){if(e.code==='Escape'||e.code==='KeyV')album.show(false);return}if(e.code==='KeyV'&&!ride&&!e.repeat){keys={};album.show(true);return}if(e.code==='KeyP'&&!e.repeat)looking=!looking;if(e.code==='KeyM'&&!e.repeat)mute();if(e.code==='Digit4'&&!e.repeat)toForest();if(e.code==='Digit5'&&!e.repeat)toCabin();if(e.code==='Digit6'&&!e.repeat)visit(5);keys[e.code]=true;if(e.code==='KeyR')reset();const n=/^(Digit|Numpad)([123])$/.exec(e.code);if(n&&!e.repeat)visit(n[2]-1);if(!e.repeat){if(e.code==='KeyG')snowy('angel');if(e.code==='KeyQ')snowy('ballKey');if(e.code==='KeyC')snowy('rollKey')}if((e.code==='Space'||e.code==='KeyE')&&!e.repeat)primary()}
+onkeydown=e=>{if(album.open){if(e.code==='Escape'||e.code==='KeyV')album.show(false);return}if(e.code==='KeyV'&&!ride&&!e.repeat){keys={};album.show(true);return}if(e.code==='KeyP'&&!e.repeat)looking=!looking;if(e.code==='KeyT'&&!e.repeat)takeSelfie();if(e.code==='Escape')selfie.stop();if(selfie.on&&!e.repeat){if(e.code==='KeyQ'){selfie.next();return}if(e.code==='KeyF')selfie.stop()}if(e.code==='KeyM'&&!e.repeat)mute();if(e.code==='Digit4'&&!e.repeat)toForest();if(e.code==='Digit5'&&!e.repeat)toCabin();if(e.code==='Digit6'&&!e.repeat)visit(5);keys[e.code]=true;if(e.code==='KeyR')reset();const n=/^(Digit|Numpad)([123])$/.exec(e.code);if(n&&!e.repeat)visit(n[2]-1);if(!e.repeat){if(e.code==='KeyG')snowy('angel');if(e.code==='KeyQ')snowy('ballKey');if(e.code==='KeyC')snowy('rollKey')}if((e.code==='Space'||e.code==='KeyE')&&!e.repeat)primary()}
 // One button does whatever makes sense here: ride, build or decorate.
 const snowy=k=>{if(!indoors())play[k]()}
-function primary(){if(ride||stuck)return;if(peek>.5)return snapshot();if(indoors())return den().use(x,z,toast);if(!play.context())board()}
+function takeSelfie(){
+ if(selfie.on)return selfie.stop();if(ride||stuck||boarding||between)return;if(pose.state.model!=='rigged')return
+ if(play.busy||['hold','roll','carry'].includes(play.mode)||indoors()&&(den().state.seat||den().state.doing||den().state.holding))return toast(indoors()?'Finish this first, then smile!':'Hands full! Put the snow down first')
+ looking=false;keys={};selfie.start()
+}
+function primary(){if(ride||stuck)return;if(selfie.on)return selfie.ready&&snapshot();if(peek>.5)return snapshot();if(indoors())return den().use(x,z,toast);if(!play.context())board()}
 onkeyup=e=>keys[e.code]=false
 onblur=()=>{keys={};drag={};thumb(null)}
 // index.html decides whether this is a touch device and which bundle to load.
@@ -287,12 +293,12 @@ const touch=document.documentElement.classList.contains('touch'),stickUI=documen
 if(touch){oncontextmenu=e=>e.preventDefault();document.addEventListener('gesturestart',e=>e.preventDefault());const b=document.querySelector('#menu');b.onclick=()=>{const on=document.documentElement.classList.toggle('open');b.setAttribute('aria-expanded',on)}}
 function thumb(p){stickUI.hidden=!p;if(!p)return;stickUI.style.transform=`translate(${p.x}px,${p.y}px)`;const l=Math.max(1,Math.hypot(p.dx,p.dy));knob.style.transform=`translate(${p.dx/l*REACH}px,${-p.dy/l*REACH}px)`;stickUI.dataset.run=!!p.run}
 let canvas=r.domElement
-canvas.onpointerdown=e=>{moved=false;canvas.setPointerCapture(e.pointerId);const move=e.pointerType==='touch'&&(ride||e.clientX<innerWidth/2)&&!Object.values(drag).some(p=>p.move);drag[e.pointerId]={x:e.clientX,y:e.clientY,move,dx:0,dy:0};if(move)thumb(drag[e.pointerId]);if(touch)document.documentElement.classList.remove('open')}
+canvas.onpointerdown=e=>{moved=false;canvas.setPointerCapture(e.pointerId);const move=e.pointerType==='touch'&&!selfie.on&&(ride||e.clientX<innerWidth/2)&&!Object.values(drag).some(p=>p.move);drag[e.pointerId]={x:e.clientX,y:e.clientY,move,dx:0,dy:0};if(move)thumb(drag[e.pointerId]);if(touch)document.documentElement.classList.remove('open')}
 canvas.onpointermove=e=>{let p=drag[e.pointerId];if(!p)return
 if(p.move){const ux=(e.clientX-p.x)/REACH,uy=(p.y-e.clientY)/REACH,l=Math.hypot(ux,uy),k=l<.12?0:1/Math.max(1,l);p.dx=ux*k;p.dy=uy*k;p.run=l>1.45;thumb(p)}
 else if(!ride){if(hypot(e.clientX-p.x,e.clientY-p.y)>2)moved=true;const slow=1-.62*peek;yaw-=(e.clientX-p.x)*.005*slow;pitch=clamp(pitch-(e.clientY-p.y)*.005*slow,-1.05,.28);p.x=e.clientX;p.y=e.clientY}}
 canvas.onclick=e=>{if(peek>.8&&!touch&&!moved)snapshot()}
-let moved=false;const snapshot=()=>{sound.shutter();return album.take()}
+let moved=false;const snapshot=()=>{const f=selfie.on&&pose.rigged()?.rig?.face;if(f){f.hold=0;setTimeout(()=>f.hold=undefined,450)}sound.shutter();return album.take()}
 canvas.onpointerup=canvas.onpointercancel=e=>{if(drag[e.pointerId]?.move)thumb(null);delete drag[e.pointerId]}
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
@@ -309,9 +315,9 @@ r.shadowMap.autoUpdate=false
 r.shadowMap.needsUpdate=true
 tube.children.forEach(part=>part.castShadow=false)
 let previous=[]
-onwheel=e=>{if(peek>.5)close=clamp(close*Math.exp(e.deltaY*.0011),.45,1.5)}
+onwheel=e=>{if(peek>.5||selfie.on)close=clamp(close*Math.exp(e.deltaY*.0011),.45,1.5)}
 let close=1
-const album=photos({canvas,shoot:{},touch,toast:t=>toast(t),place:()=>runs.current?runs.run.name:'Frostpine Valley'})
+const album=photos({canvas,shoot:{},touch,toast:t=>toast(t),selfie:{pose:()=>selfie.next(),done:()=>selfie.stop()},place:()=>runs.current?runs.run.name:'Frostpine Valley'})
 function controller(dt){
  const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')
  const press=i=>!!pad?.buttons[i]?.pressed
@@ -322,6 +328,8 @@ function controller(dt){
  if(press(4)&&!previous[4])snowy('angel')
  if(press(5)&&!previous[5])snowy('ballKey')
  if(press(13)&&!previous[13])snowy('rollKey')
+ if(press(12)&&!previous[12])takeSelfie()
+ if(press(15)&&!previous[15]&&selfie.on)selfie.next()
  previous=pad?pad.buttons.map(b=>b.pressed):[]
  if(!ride){yaw-=axis(2)*dt*2.6;pitch=clamp(pitch-axis(3)*dt*1.9,-1.05,.28)}
  return {look:press(6),climb:press(0),active:!!pad,x:axis(0),y:-axis(1),run:press(7)||press(10)}
@@ -412,12 +420,19 @@ let callIn=4;const mood=new WeakMap(),beat=new WeakMap();function voices(dt){
   if(d.kind&&d.kind!=='squirrel'&&d.kind!=='fox'&&d.speed>1.8){const n=(beat.get(d)||0)+dt*(1.6+d.speed*.35);beat.set(d,n%1);if(n>=1){const [r,s]=from(d.x,d.z);sound.hooves(r,s,d.kind==='deer'?.7:1)}}}
  if((callIn-=dt)<0){callIn=4+Math.random()*7;const near=[...wild.subjects(),...flight.subjects()].map(b=>[b.key,...from(b.x,b.z)]).filter(b=>b[1]<60&&b[0]!=='rabbit'&&b[0]!=='hare');if(near.length){const [k,r,s]=near[Math.floor(Math.random()*near.length)];sound.call(k,r,s)}}
 }
+// Who else is in the selfie: the nearest animal, bird or snowman the camera can see behind the child.
+const spot3=new T.Vector3(),me0=()=>selfie.on&&selfie.amount>.4;function company(){
+ let best=null,near=45;const men=play.men.filter(m=>m.area===runs.current&&m.balls.length>1).map(m=>({name:'a snowman',key:null,x:m.x,z:m.z,y:height(m.x,m.z)+.7}))
+ for(const b of [...(indoors()?[]:[...wild.subjects(),...flight.subjects()]),...men]){const d=hypot(b.x-cam.position.x,b.z-cam.position.z);if(d>(b.small?14:near)||d>=near||d<1.6)continue;spot3.set(b.x,b.y,b.z).project(cam);if(spot3.z<1&&abs(spot3.x)<.9&&abs(spot3.y)<.85&&!hidden(b,d)){near=d;best=b}}
+ return {name:best?'Selfie with '+best.name.toLowerCase():'Selfie',key:best?.key||null,animal:best?.key?best.name:null,pose:selfie.pose}
+}
+addEventListener('selfie',()=>primary())
 let doing={},held=0;const mouth=new T.Vector3(),skipBreath=false
 // The help along the bottom steps back once the child is busy playing.
-let busyFor=0;function quietly(dt){busyFor=hypot(vx,vz)>.3||ride?Math.min(9,busyFor+dt):Math.max(0,busyFor-dt*.6);document.body.classList.toggle('calm',busyFor>6||peek>.4)}
+let busyFor=0;function quietly(dt){busyFor=hypot(vx,vz)>.3||ride?Math.min(9,busyFor+dt):Math.max(0,busyFor-dt*.6);document.body.classList.toggle('calm',busyFor>6||peek>.4||selfie.on)}
 // Round buttons for mouse and touch.
-const tools=document.querySelector('#tools'),toolList=[[touch?'👼':'G','Snow angel',()=>play.angel()],[touch?'❄️':'Q','Snowball',()=>play.ballKey()],[touch?'⛄':'C','Roll snow',()=>play.rollKey()],[touch?'📷':'F','Look closer',()=>looking=!looking],[touch?'🖼️':'V','Photo album',()=>{keys={};album.show(true)}]].map(([k,name,run])=>{const b=document.createElement('button');b.innerHTML=`<i>${k}</i><span>${name}</span>`;b.onclick=()=>{run();b.blur()};tools.append(b);return b})
-function labels(){const q=play.mode,set=(i,t)=>{const s=toolList[i].lastChild;if(s.textContent!==t)s.textContent=t};set(1,q==='hold'?'Throw':q==='roll'&&play.ball?.r<.13?'Pick up':'Snowball');set(2,q==='roll'?'Let go':'Roll snow');set(3,looking?'Put away':touch?'Camera':'Camera');tools.hidden=ride||stuck;for(let i=0;i<3;i++)toolList[i].hidden=indoors()}
+const tools=document.querySelector('#tools'),toolList=[[touch?'👼':'G','Snow angel',()=>play.angel()],[touch?'❄️':'Q','Snowball',()=>play.ballKey()],[touch?'⛄':'C','Roll snow',()=>play.rollKey()],[touch?'📷':'F','Look closer',()=>looking=!looking],[touch?'🤳':'T','Selfie',()=>takeSelfie()],[touch?'🖼️':'V','Photo album',()=>{keys={};album.show(true)}]].map(([k,name,run])=>{const b=document.createElement('button');b.innerHTML=`<i>${k}</i><span>${name}</span>`;b.onclick=()=>{run();b.blur()};tools.append(b);return b})
+function labels(){const q=play.mode,set=(i,t)=>{const s=toolList[i].lastChild;if(s.textContent!==t)s.textContent=t};set(1,q==='hold'?'Throw':q==='roll'&&play.ball?.r<.13?'Pick up':'Snowball');set(2,q==='roll'?'Let go':'Roll snow');set(3,looking?'Put away':touch?'Camera':'Camera');tools.hidden=ride||stuck||selfie.on;for(let i=0;i<3;i++)toolList[i].hidden=indoors()}
 const shade=silhouette(r,scene,field.uniforms,sun.position),shadeAt=new T.Vector3()
 pose.state.ready.then(()=>{for(const o of [pose.root(),tube])o.traverse(m=>m.layers.enable(3))})
 // Legs and hips plough a continuous trench; a sunken body presses a hole around itself.
@@ -449,6 +464,8 @@ running=!!(keys.ShiftLeft||keys.ShiftRight||pad.run||stick?.run);
 lighting();doing=indoors()?den().update(dt,t,{x,z,a,f,rig:pose.state.model==='rigged'?pose.rigged():null},toast):play.update(dt,{x,z,y:pond(x,z)<1?-.055:height(x,z),yaw,pitch,ride,stuck,speed:hypot(vx,vz)});{const rigged=pose.state.model==='rigged',wanted=!!(a||f);own=rigged?body.update(dt,{x,z,y:hipHeight,angle:pose.rigged().angle,stuck,climb,working:climb>lastClimb,input:wanted,busy:!!doing.act||doing.lock,door:peek<.3&&door.grip(runs.current)}):null
  if(own){doing={...doing,act:own.act,...(own.lock?{lock:true,vx:0,vz:0}:{}),...(own.to?{to:own.to}:{})};if(body.off)parked=[...body.tube,parked?.[2]||0]}}
 if(going)doing=going
+if(selfie.on&&(a||f||doing.act||doing.lock))selfie.stop()
+{const g=pose.state.model==='rigged'&&pose.rigged(),s=selfie.update(dt,{x,y:hipHeight,z,yaw,angle:g?.angle||0,head:mouth.y||null});if(s)doing={...doing,...s}}
 if(doing.lock)a=f=0;if(doing.to)[x,z]=doing.to
 const pushing=a||f
 // Momentum: quick to lean into a step, slower to wind up a run or stop from one.
@@ -473,7 +490,7 @@ if(!indoors())play.wreck.update(dt,ride?sled:null);spray.step(dt);jolt=T.MathUti
 let top=atTop()
 label.textContent=stuck?'Snow pocket':ride?runs.run.ride:top?runs.run.top:drift&&!indoors()?'Deep snow':runs.current?runs.run.name:ice?'Frozen pond':z<-4&&abs(x-14)<5?'Tubing hill':'Snow meadow'
 {const text=ride?'Riding…':top&&runs.unlocked(runs.current)?'Ride tube　›':'↗　'+RUNS[choice].name;if(btn.textContent!==text)btn.textContent=text}
-{const next=indoors()?den().hint(x,z):play.hintText();hint.hidden=ride||boarding||play.busy||peek>.4||!next&&!(top&&runs.unlocked(runs.current));hint.textContent=(pad.active?'A / Cross':touch?'Tap':'Press E')+(next?' to '+next:' to ride')}labels()
+{const next=indoors()?den().hint(x,z):play.hintText();hint.hidden=ride||boarding||selfie.on||play.busy||peek>.4||!next&&!(top&&runs.unlocked(runs.current));hint.textContent=(pad.active?'A / Cross':touch?'Tap':'Press E')+(next?' to '+next:' to ride')}labels()
 if(stuck){
  hint.hidden=false
  hint.textContent=(pad.active?'Hold A / Cross':touch?'Hold here':'Hold Space')+' to climb out　'+Math.round(100*climb)+'%'
@@ -491,7 +508,7 @@ if(ride){if(sled.air){tilt.lerp(shadeAt.set(vx,0,vz).multiplyScalar(-sled.vy*.00
 const slope=ride?Math.atan((height(x,z-1)-height(x,z+1))/2):0
 hipHeight=snap?base:T.MathUtils.damp(hipHeight,base,ride?50:22,dt)
 const rigged=pose.state.model==='rigged'
-pose({x,y:rigged&&ride?floor+.185-jolt:hipHeight-(ride?.17:0),z,vx,vz,ice,drift,ride,slope,dt,t,yaw,snap,sample,stamp,sink,climb,stuck,lastClimb,input:!!(a||f),normal:ride?tilt:null,heading:ride?Math.atan2(-vx,-vz):0,air:ride&&sled.air?clamp(sled.time*3-.45,0,1):0,act:ride?own?.act:doing.act,seatTo:own?.seat??null,lift:own?.lift||0,back:own?.back||0,face:ride?null:doing.face,steer:ride?(lean=T.MathUtils.damp(lean,-a,6,dt)):(lean=0)})
+pose({x,y:rigged&&ride?floor+.185-jolt:hipHeight-(ride?.17:0),z,vx,vz,ice,drift,ride,slope,dt,t,yaw,snap,sample,stamp,sink,climb,stuck,lastClimb,input:!!(a||f),normal:ride?tilt:null,heading:ride?Math.atan2(-vx,-vz):0,air:ride&&sled.air?clamp(sled.time*3-.45,0,1):0,camera:me0()?cam.position:null,act:ride?own?.act:doing.act,seatTo:own?.seat??null,lift:own?.lift||0,back:own?.back||0,face:ride?null:doing.face,steer:ride?(lean=T.MathUtils.damp(lean,-a,6,dt)):(lean=0)})
 lastClimb=climb
 if(!ride&&!indoors())play.settleBody()
 wade(dt,drift)
@@ -512,20 +529,23 @@ distance=Math.max(.7,distance);
 peek=T.MathUtils.damp(peek,!ride&&(keys.KeyF||pad.look||looking)?1:0,6,dt)
 // Looking closer moves up to the explorer's own eyes, so their head never blocks the view.
 const near=Math.max(T.MathUtils.smoothstep(peek,0,.75),1-door.room(runs.current,x,z));distance=T.MathUtils.lerp(distance,-.12,near);bodyInView(distance>.62)
+// For a selfie the camera comes in close, level with the face.
+const me=selfie.amount,tall=innerHeight>innerWidth;if(me){distance=T.MathUtils.lerp(distance,Math.min(distance,clamp((tall?1.5:1.18)*close,.8,2.4)),me);if(selfie.arriving)pitch=T.MathUtils.damp(pitch,-.07,5,dt);else if(selfie.on)pitch=T.MathUtils.damp(pitch,clamp(pitch,-.5,.16),12,dt)}
 // Scripted views (angel, decorating) ease in, then hand the camera back where it is.
 const shot=!ride&&doing.view;held=T.MathUtils.damp(held,shot?1:0,shot?2.2:3,dt)
 if(shot){yaw+=Math.atan2(sin(shot.yaw-yaw),cos(shot.yaw-yaw))*(1-exp(-1.9*dt));pitch=T.MathUtils.damp(pitch,shot.pitch,2.4,dt);shift=shot;const g=pose.rigged().angle;shiftX=-sin(g);shiftZ=-cos(g)}
 const off=held*(shift?.forward||0);if(shift)distance=T.MathUtils.lerp(distance,Math.min(distance,shift.distance),held)
 cam.position.set(x+shiftX*off+sin(yaw)*cos(pitch)*distance,pivot+.22*near-(shift?.lie||0)*held-sin(pitch)*distance,z+shiftZ*off+cos(yaw)*cos(pitch)*distance)
 {const k=exp(-3.2*dt);shiftFrom[0]*=ride?k:0;shiftFrom[1]*=ride?k:0;cam.position.x+=shiftFrom[0];cam.position.z+=shiftFrom[1];shake=T.MathUtils.damp(shake,0,5,dt);if(shake>.01){cam.position.x+=sin(t*.071)*.035*shake;cam.position.y+=sin(t*.093+1)*.045*shake}}
+if(me&&selfie.faceY)cam.position.y+=(selfie.faceY-.015-pivot)*me
 cam.rotation.set(pitch,yaw,0,'YXZ')
 if(peek>.002){
  let best=null,least=.34;const men=runs.current===play.area?play.men.filter(m=>m.balls.length>1).map(m=>({name:'My snowman',key:null,id:'man',x:m.x,z:m.z,y:height(m.x,m.z)+.7,size:1.2})):[];for(const b of [...wild.subjects(),...flight.subjects(),...men]){const dx=b.x-cam.position.x,dz=b.z-cam.position.z,d=hypot(dx,dz),ay=Math.atan2(-dx,-dz),o=Math.atan2(sin(ay-yaw),cos(ay-yaw)),id=b.id||b.key,w=abs(o)+d*(b.small?.012:.0025)-(id===followed?.10:0);if(d<(b.small?18:55)&&w<least&&!hidden(b,d)){least=w;best=[o,Math.atan2(b.y-cam.position.y,d),id,b,d]}}
  followed=best?.[2];if(best){aim[0]=T.MathUtils.damp(aim[0],best[0],5,dt);aim[1]=T.MathUtils.damp(aim[1],best[1]-pitch,5,dt)}
  cam.rotation.set(pitch+aim[1]*peek,yaw+aim[0]*peek,0,'YXZ');framed=best?{...best[3],far:best[4]}:null
 }else aim[0]=aim[1]=0
-album.view(peek>.5&&!ride,framed);if(peek<.05)close=1
-const tight=clamp(framed?2.3*Math.atan2(framed.size,framed.far)*180/PI:24,framed?.small?5:8,24)*close;zoomed=T.MathUtils.damp(zoomed,clamp(tight,4.5,38),3,dt);rush=T.MathUtils.damp(rush,ride?clamp((hypot(vx,vz)-6)/18,0,1)*11:0,2.2,dt);const fov=view+rush-(view-zoomed)*peek;if(abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
+album.view(peek>.5&&!ride||selfie.on,selfie.on?company():framed,selfie.on);if(peek<.05&&!selfie.on)close=1
+const tight=clamp(framed?2.3*Math.atan2(framed.size,framed.far)*180/PI:24,framed?.small?5:8,24)*close;zoomed=T.MathUtils.damp(zoomed,clamp(tight,4.5,38),3,dt);rush=T.MathUtils.damp(rush,ride?clamp((hypot(vx,vz)-6)/18,0,1)*11:0,2.2,dt);let fov=view+rush-(view-zoomed)*peek;fov=T.MathUtils.lerp(fov,tall?50:40,me);if(abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
 contact.visible&&=!indoors();{const s=runs.run.start;if(parked&&hypot(parked[0]-x,parked[1]-z)>16)parked=null;const tx=ride?x:parked?parked[0]:s[0],tz=ride?z:parked?parked[1]:s[1]+BEHIND
 tube.visible=!!RUNS[runs.current];tube.position.set(tx,(ride?floor:height(tx,tz))+TUBE*.21-jolt*.5,tz);tube.scale.set(TUBE*(1+jolt),TUBE*(1-jolt*2.2),TUBE*(1+jolt))
 tube.quaternion.setFromUnitVectors(up,ride?tilt:up);if(ride||parked)tube.rotateY(ride?Math.atan2(-vx,-vz):parked[2])}
@@ -534,9 +554,9 @@ reflection.visible=!runs.current&&(!LITE||pond(x,z)<2.4)
 if(!indoors()&&!between)scene.fog.density=ride?runs.run.fog:mist(runs.current,x,z,runs.run.fog)
 sky.position.copy(cam.position);runs.shadows(x,z,r)
 if(!fall.userData.previous)fall.userData.previous=cam.position.clone();const delta=fall.userData.previous.sub(cam.position);fall.position.copy(cam.position);for(let i=1;i<arr.length;i+=3){for(let j=-1;j<=1;j++)arr[i+j]=T.MathUtils.euclideanModulo(arr[i+j]+delta.getComponent(j+1)+16,32)-16;arr[i]-=dt*(.65+i%7*.13);if(arr[i]<-16)arr[i]+=32;arr[i-1]+=dt*sin(t*.001+i)*.23}fall.userData.previous.copy(cam.position);flakes.attributes.position.needsUpdate=true
-turn++;if(!indoors()){field.flush();if(!LITE||turn%2||turn<4)shade(shadeAt.set(x,floor+.55,z))}skyTime.value=t*.001;if(!skipBreath){const g=pose.state.model==='rigged'&&pose.rigged(),b=g?.rig?.bones?.head;if(b)b.getWorldPosition(mouth);air.update(dt,t,{valley:!runs.current,head:b&&peek<.3?mouth:null,forward:shadeAt.set(-sin(g?.angle||0),0,-cos(g?.angle||0)),effort:hypot(vx,vz)>2.4,cold:!indoors(),scale:r.domElement.height/2/Math.tan(cam.fov*PI/360)})}
+turn++;if(!indoors()){field.flush();if(!LITE||turn%2||turn<4)shade(shadeAt.set(x,floor+.55,z))}skyTime.value=t*.001;if(!skipBreath){const g=pose.state.model==='rigged'&&pose.rigged(),b=g?.rig?.bones?.head;if(b)b.getWorldPosition(mouth);air.update(dt,t,{valley:!runs.current,head:b&&peek<.3&&!selfie.on?mouth:null,forward:shadeAt.set(-sin(g?.angle||0),0,-cos(g?.angle||0)),effort:hypot(vx,vz)>2.4,cold:!indoors(),scale:r.domElement.height/2/Math.tan(cam.fov*PI/360)})}
 sound.update(dt,{speed:hypot(vx,vz),ride,air:sled.air,ice,indoors:indoors(),carve:lean});if(!indoors()&&!between)voices(dt);quietly(dt)
-if(between<2){r.info.reset();film.render(scene,cam,{focus:framed?.far||14,blur:clamp(peek*1.3-.3,0,1)*(framed?1:.5),time:t*.001,indoors:indoors()})}if(album.pending)album.pending();requestAnimationFrame(frame)
+if(between<2){r.info.reset();film.render(scene,cam,{focus:me>.05?cam.position.distanceTo(mouth)-.06:framed?.far||14,blur:me>.05?me*.62:clamp(peek*1.3-.3,0,1)*(framed?1:.5),time:t*.001,indoors:indoors()})}if(album.pending)album.pending();requestAnimationFrame(frame)
 }
 show()
 if(touch)toast('Left thumb moves. Push further to run. Right thumb looks around.')
@@ -601,5 +621,5 @@ if(tour)started.then(()=>{
 })
 
 // Read-only hooks for the automated checks, plus direct placement when ?debug is present.
-window.frostpine={drifts,deep,film,sound,tube,camera:cam,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
+window.frostpine={selfie,takeSelfie,drifts,deep,film,sound,tube,camera:cam,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
  ...(new URLSearchParams(location.search).has('debug')?{place(nx,nz,ny=0,np=-.18){reset();x=nx;z=nz;yaw=ny;pitch=np;eye=height(x,z)+1.19},stand(nx,nz,ny=yaw){x=nx;z=nz;yaw=ny;vx=vz=0},look(ny,np=pitch){yaw=ny;pitch=np},cam,zoom(v){zoom=v}}:{})}

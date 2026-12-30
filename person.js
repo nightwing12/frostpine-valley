@@ -77,14 +77,16 @@ export function fluffy(o,length){
 // Blinks, glances and smiles.
 export function face(rig){
  const parts=rig.parts.filter(o=>o.morphTargetDictionary),eyes=[rig.bones.eyeL,rig.bones.eyeR],set=(k,v)=>{for(const o of parts){const i=o.morphTargetDictionary[k];if(i!==undefined)o.morphTargetInfluences[i]=v}}
- let blinkIn=2,blink=0,again=false,smile=.2,look=[0,0],eye=[0,0],lookIn=1,mood=0,moodIn=6
- return {set hold(v){hold=v},update(dt,{ride,speed,act,drift}){
+ let blinkIn=2,blink=0,again=false,smile=.2,look=[0,0],at=new T.Vector3(),turn=new T.Quaternion(),eye=[0,0],lookIn=1,mood=0,moodIn=6
+ return {set hold(v){hold=v},update(dt,{ride,speed,act,drift,camera,head}){
   if((blinkIn-=dt)<0){blink=.0001;again=Math.random()<.16;blinkIn=again?.32:1.8+Math.random()*4.2}
   if(blink>0){blink+=dt;if(blink>.20)blink=0}
   const b=blink<=0?0:blink<.065?blink/.065:blink<.095?1:Math.max(0,1-(blink-.095)/.105),lid=b*b*(3-2*b)
   if((moodIn-=dt)<0){moodIn=5+Math.random()*9;mood=Math.random()<.5?0:.35+Math.random()*.4}
-  smile=damp(smile,ride?1:act?.65:Math.max(.15+mood,speed>3?.5:0),2.5,dt)
+  smile=damp(smile,ride||camera?1:act?.65:Math.max(.15+mood,speed>3?.5:0),2.5,dt)
   if((lookIn-=dt)<0){lookIn=.5+Math.random()*2.4;look=Math.random()<.4||ride?[0,ride?.04:0]:[(Math.random()-.5)*.46,(Math.random()-.6)*.20];if(Math.abs(look[0]-eye[0])>.25&&Math.random()<.4&&!blink)blink=.0001}
+  // Into the lens, wherever the head happens to point.
+  if(camera){head.getWorldPosition(at);at.y+=.06;at.subVectors(camera,at).applyQuaternion(turn.copy(head.getWorldQuaternion(turn)).invert());look=[clamp(Math.atan2(at.x,at.z),-.55,.55),clamp(-Math.atan2(at.y,Math.hypot(at.x,at.z)),-.35,.35)]}
   if(speed>1)look[1]=Math.max(look[1],drift?.12:.02);for(let i=0;i<2;i++)eye[i]=damp(eye[i],look[i],38,dt)
   set('blink',hold??Math.min(1,lid+Math.max(0,eye[1])*.55+smile*.06));set('smile',smile);for(const e of eyes)e.rotation.set(eye[1],eye[0],0)
  }}
