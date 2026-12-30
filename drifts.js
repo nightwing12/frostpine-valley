@@ -1,7 +1,7 @@
 // Deep snow. Wind heaps it up beside the forest trail, below the tubing runs, near the hilltops and round the meadow.
 // Everything that needs to know (the land, boots, animals, sounds) asks deep(x, z): below 1 is inside a drift, and the
 // further below, the nearer its middle. Some drifts hide a pocket where a child sinks in to the waist.
-import {OX,FORK,PATHS,offTrail,offGuide} from './woods.js'
+import {OX,FORK,PATHS,offTrail,offGuide,offLair} from './woods.js'
 import {reach} from './links.js'
 import {RUNS} from './runs.js' // only used once everything is loaded
 const {sin,cos,hypot,atan2,min,max,PI}=Math
@@ -19,6 +19,7 @@ function forest(){
   if(offTrail(x,z)<a*1.12+.75||offTrail(x,z)>a+3.4||offGuide(x,z)<a+1||hypot(x-FORK[0],z-FORK[1])<a+9||Math.abs(z)>90||!clear(3,x,z,r)||signs.some(([p,q])=>hypot(OX+p-x,q-z)<a+2.5)||LIST[3].some(o=>hypot(o.x-x,o.z-z)<o.far+r+1.2))continue
   const pocket=big&&pockets<5?(pockets++,1.25):0;LIST[3].push(patch(x,z,a,b,turn,k,pocket))
  }
+ LIST[3]=LIST[3].filter(o=>offLair(o.x,o.z)>o.far+.6)
 }
 // The hills: at the foot of each run, and on the shoulder beside the start, always clear of the tubing lane.
 let done=false

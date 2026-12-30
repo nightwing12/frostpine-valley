@@ -24,6 +24,7 @@ footer,header{transition:opacity .8s}.calm footer{opacity:0}html:not(.touch) :is
 @media(max-width:1200px){#tools{bottom:90px}}@media(max-height:800px){html:not(.touch) #tools{bottom:90px;display:grid;grid-template-columns:auto auto}html:not(.touch) #tools[hidden]{display:none}html:not(.touch) #runs{gap:3px}html:not(.touch) #runs button{padding:5px 12px 5px 8px}}
 @media(max-width:680px){#tools{right:10px;bottom:84px}#tools button{padding:7px 10px 7px 7px;font-size:11px}}
 #picker button:not([data-id]){font-size:16px;padding:4px 11px}
+body.tricks footer{opacity:.25}body.tricks :is(#runs,#picker),body.tricks>button:not(#menu){opacity:0!important;pointer-events:none!important}
 #wardrobe{position:absolute;left:30px;top:112px;width:318px;max-height:calc(100vh - 210px);overflow:auto;box-sizing:border-box;background:#102432d9;backdrop-filter:blur(12px);border:1px solid #fff4;border-radius:20px;padding:16px 18px;z-index:4}#wardrobe[hidden]{display:none}
 #wardrobe h2{font:22px Georgia;margin:0 0 8px}#wardrobe p{margin:9px 0 6px;font-size:12.5px;opacity:.85}#wardrobe small{display:block;letter-spacing:0;font-weight:500;margin-top:14px;opacity:.85}
 #wardrobe .swatches{display:flex;flex-wrap:wrap;gap:7px}#wardrobe .swatches button{position:static;width:29px;height:29px;padding:0;border-radius:50%;background:var(--c);border:2px solid #ffffff55;font-size:12px;display:block}#wardrobe .swatches button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px #7fd0ff}#wardrobe .swatches button.prize{border-style:dotted}#wardrobe .swatches button:disabled{opacity:.6;cursor:default}
@@ -56,7 +57,7 @@ html,body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callou
 // Phones and tablets get touch controls and the lighter bundle. ?mobile or ?desktop overrides the guess.
 {const u=navigator.userAgent,q=location.search,ipad=navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,phone=navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile/i.test(u)||ipad,only=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches
 const touch=/[?&]mobile/.test(q)||!/[?&]desktop/.test(q)&&(phone||only);document.documentElement.classList.toggle('touch',touch)
-const s=document.createElement('script');s.src=(touch?'game.lite.js':'game.js')+(location.protocol==='file:'?'':'?v=44b64aef49');s.onerror=()=>document.querySelector('#loading').textContent='The game could not load. Please refresh.';addEventListener('DOMContentLoaded',()=>document.body.append(s))
+const s=document.createElement('script');s.src=(touch?'game.lite.js':'game.js')+(location.protocol==='file:'?'':'?v=db11d5f0c0');s.onerror=()=>document.querySelector('#loading').textContent='The game could not load. Please refresh.';addEventListener('DOMContentLoaded',()=>document.body.append(s))
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{})}
 </script>
 <div id="loading">Waking up the valley…</div>

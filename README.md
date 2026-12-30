@@ -8,11 +8,12 @@ A small, peaceful winter playground in the browser. Open `index.html` directly (
 - **Snow angels.** The explorer takes off the backpack, lies back, sweeps and gets up. The shape is pressed by the actual limbs and stays behind.
 - **Snowballs and snowmen.** Scoop a snowball and throw it, or roll it. Past 26 cm across it is too heavy to throw. Stack three, then add a carrot, coal, stick arms and a top hat from the backpack. Build one on a tubing hill and ride through it: it breaks apart and the pieces stay where they land.
 - **A forest trail** starts by the sign in the meadow and leads on foot to the other two hills. You can visit a locked hill, but not ride it yet. On foot there are no loading screens; only the menu uses them.
+- **Enormous footprints** cross the forest trail. Follow them and see who is at home. He is much shyer than he looks, gives wonderful hugs, and pulls faces for photos. After the first hug he is brave enough to go out, and may turn up anywhere in the valley.
 - **A secret.** Something is hidden in the forest. The moose knows where.
 - **Animals.** Deer, elk, moose, foxes, squirrels, rabbits and a snowshoe hare wander, graze, listen and keep their distance. Cardinals, chickadees, blue jays and snow buntings flit about, a flock passes over now and then, and a snowy owl keeps watch.
 - **Photos.** Look closer to raise the camera, then take a picture. The album ticks off each kind of animal and keeps the photos in the browser on this device; nothing is uploaded.
 - **A cosy cabin.** Walk in through the door. Make hot chocolate at the stove in four steps and drink it, sit by the fire or at the table, put a log on, or lie down for a rest.
-- **Scout, a young husky,** sits by the cabin fire. Call him and he follows: bounding through deep snow, fetching snowballs, riding in your lap on the tube and posing for selfies.
+- **Scout, a young husky,** sits by the cabin fire. Call him and he follows: bounding through deep snow, fetching snowballs, riding in your lap on the tube and posing for selfies. Tap him and the buttons turn into tricks: sit, lie down, roll over, shake a paw, spin, beg, speak, and a cookie for being good.
 - **Skating.** On the pond the play buttons become spin, jump and glide, and the blades leave lines in the ice until fresh snow covers them.
 - **A snow fort** goes up by the red flag in four rows. Stand inside to play the snowball game: 45 seconds, five targets, and your best score is kept.
 - **Day, sunset and night, and four kinds of weather.** Carry a lantern under the northern lights; falling snow fills your tracks.

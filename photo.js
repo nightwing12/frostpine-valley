@@ -1,5 +1,5 @@
 // Viewfinder, shutter and an album kept in this browser. Nothing is ever uploaded.
-const ANIMALS=[['dog','🐕','Scout'],['deer','🦌','Deer'],['elk','🫎','Elk'],['moose','🫎','Moose'],['fox','🦊','Fox'],['rabbit','🐇','Cottontail'],['hare','🐇','Snowshoe hare'],['squirrel','🐿️','Red squirrel'],['owl','🦉','Snowy owl'],['cardinal','🐦','Cardinal'],['jay','🐦','Blue jay'],['chickadee','🐦','Chickadee'],['bunting','🐦','Snow bunting']]
+const ANIMALS=[['dog','🐕','Scout'],['deer','🦌','Deer'],['elk','🫎','Elk'],['moose','🫎','Moose'],['fox','🦊','Fox'],['rabbit','🐇','Cottontail'],['hare','🐇','Snowshoe hare'],['squirrel','🐿️','Red squirrel'],['owl','🦉','Snowy owl'],['cardinal','🐦','Cardinal'],['jay','🐦','Blue jay'],['chickadee','🐦','Chickadee'],['bunting','🐦','Snow bunting'],['yeti','👣','Someone shy']]
 export function photos({canvas,shoot,place,touch,toast,selfie,finds=()=>[]}){
  const make=(tag,cls,parent=document.body,text)=>{const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;parent.append(e);return e}
  const style=make('style','',document.head);style.textContent=`
@@ -35,7 +35,7 @@ export function photos({canvas,shoot,place,touch,toast,selfie,finds=()=>[]}){
   return p
  }
  function show(v){album.hidden=!v;for(const u of urls)URL.revokeObjectURL(u);urls=[];grid.replaceChildren();if(!v)return
-  const seen=new Set(list.map(p=>p.key));got.replaceChildren(...ANIMALS.map(([k,e,n])=>{const i=document.createElement('i');i.textContent=e+' '+n;if(seen.has(k))i.className='got';return i}));const n=ANIMALS.filter(a=>seen.has(a[0])).length
+  const seen=new Set(list.map(p=>p.key));got.replaceChildren(...ANIMALS.map(([k,e,n])=>{const i=document.createElement('i');i.textContent=e+' '+(k==='yeti'&&seen.has(k)?'Yeti':n);if(seen.has(k))i.className='got';return i}));const n=ANIMALS.filter(a=>seen.has(a[0])).length
   line.textContent=list.length?`${n} of ${ANIMALS.length} animals photographed`:touch?'No photos yet. Tap Look closer, find an animal, and press the white button.':'No photos yet. Hold F to look closer, find an animal, and press Space.'
   {const all=finds();hung.textContent=`${all.filter(f=>f.got).length} of ${all.length} ornaments found`;stickers.replaceChildren(...all.map(f=>{const i=document.createElement('i');i.textContent=f.got?f.icon:'?';i.title=f.got?f.name:'Still hidden somewhere in the valley';if(f.got)i.className='got';return i}))}
   for(const p of [...list].reverse()){const f=make('figure','',grid),u=URL.createObjectURL(p.blob);urls.push(u);const i=make('img','',f);i.src=u;i.alt=p.name;if(p.tall)i.style.aspectRatio='4/5';make('figcaption','',f,p.name);make('small','',f,p.place+' • '+new Date(p.id).toLocaleDateString(undefined,{day:'numeric',month:'long'}))

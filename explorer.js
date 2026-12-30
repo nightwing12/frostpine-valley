@@ -137,7 +137,7 @@ export function explorer(scene,{onReady,onError}){
   else if(!ride&&!ice){const up=clamp((sample(x-sa*.3,z-ca*.3)-sample(x+sa*.3,z+ca*.3))/.6,-.6,.6);rig.hips.rotateX(up*.24)}
   rig.model.updateWorldMatrix(true,true)
   // ---- feet ----
-  if(ride||sink>.12||seatTo>.02){for(const l of legs){l.down=false;l.timer=l.u=1;l.lift=0;l.off.set(0,0,0)}drop=damp(drop,0,10,dt)}
+  if(ride||sink>.12||seatTo>.02||s.aloft){for(const l of legs){l.down=false;l.timer=l.u=1;l.lift=0;l.off.set(0,0,0)}drop=damp(drop,0,10,dt)}
   else feet({x,z,dt,snap,sample,stamp,ice,speed,sa,ca,gaitW,stance,go,drift,free:doing?.free||0,hold:!!doing?.pose})
   if(doing?.hands)for(const k of ['L','R'])act.reach(k,doing.hands[k])
   hair(dt,snap,ride,doing?.lie||0)

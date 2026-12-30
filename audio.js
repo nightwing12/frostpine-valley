@@ -44,6 +44,8 @@ export function soundscape(){
   moose(v,s,alarm){const n=alarm?1:2+random()*2|0;for(let i=0;i<n;i++)later(i*1050,()=>voice([[0,118,0],[.07,132,.9],[.22,112,1],[.40,88,0]],{volume:v*.95,side:s,breath:.25,throat:[[300,3,1],[620,4,.5]]}))},
   // A young dog: a short rising yap that breaks downwards, with a little breath in it.
   dog(v,s){const k=R(.94,1.08);voice([[0,250*k,0],[.018,560*k,1],[.055,500*k,.95],[.11,300*k,.35],[.15,190*k,0]],{volume:v*1.05,side:s,throat:[[620,1.6,1],[1250,2.6,.8],[2600,4,.22]],breath:.35})},
+  // Very large and very gentle: a low, questioning hum; when happy, a chuckle from deep inside.
+  yeti(v,s,happy){const throat=[[260,1.6,1],[620,2.4,.55],[1100,3,.18]];if(happy)for(let i=0;i<5;i++)later(i*R(135,165),()=>voice([[0,120-i*4,0],[.03,165-i*6,1],[.11,105-i*3,0]],{volume:v*1.5,side:s,throat,breath:.3,dark:1500}));else voice([[0,92,0],[.12,108,.8],[.45,98,.9],[.8,142,.8],[1.05,170,0]],{volume:v*1.4,side:s,shake:5,throat,breath:.25,dark:1300})},
   fox(v,s){const n=2+random()*2|0;for(let i=0;i<n;i++)later(i*R(330,390),()=>voice([[0,430,0],[.03,760,1],[.09,820,.8],[.17,480,0]],{volume:v*.62,side:s,throat:[[900,2.5,1],[1700,4,.45]]}))},
   squirrel(v,s,alarm){const n=alarm?16:9;for(let i=0;i<n;i++)later(i*(68+i*3),()=>voice([[0,1500,0],[.008,2050,1],[.035,1250,0]],{wave:'triangle',volume:v*.34,side:s,dark:4200}))},
   // Rabbits hardly ever make a sound, but thump the ground when they are worried.
@@ -66,6 +68,8 @@ export function soundscape(){
   chime(){if(ctx&&on)[[0,1568],[110,2093],[220,2637],[360,3136]].forEach(([w,f])=>later(w,()=>voice([[0,f,0],[.006,f,1],[.12,f,.35],[.7,f,0]],{wave:'sine',volume:.075,dark:9000})))},
   whistle(){if(ctx&&on){whistle([[0,1150,0],[.05,1300,1],[.24,1750,1],[.30,1780,0]],.10,0,0);later(390,()=>whistle([[0,1750,0],[.04,1800,1],[.20,1250,.9],[.30,1180,0]],.10,0,0))}},
   call(kind,distance,side,alarm=false){if(!ctx||!on||!CALLS[kind])return;const v=1/(1+(distance/9)**1.4);if(v>.02)CALLS[kind](v,side*.85,alarm)},
+  crunch(distance){for(let i=0;i<4;i++)later(i*R(110,150),()=>play(pick(creak),.34/(1+distance/6),R(1.5,1.9),0,3200))},
+  stomp(distance){const v=1/(1+distance/6);play(pick(creak),.42*v,.55,0,520);play(pick(knock),.16*v,.42,0,190)},
   hooves(distance,side,heavy){const v=1/(1+distance/7);if(ctx&&v>.08)play(pick(creak),.20*v*heavy,R(.7,.9),side*.8,700)},
   toggle(){on=!on;try{localStorage.setItem(KEY,on?'on':'off')}catch{}wake();return on},
   get on(){return on},
