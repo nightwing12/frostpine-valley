@@ -13,11 +13,12 @@ const PALETTE={
  boy:{shell:0xb8461c,trouser:0x22344a,knit:0x24425f,knitband:0xd99a35,fluff:0xf2ede0,fleece:0xd08a2a,glove:0x2a3a4c,pack:0x37503c,boot:0x4b3a30,trim:0x1c2026}}
 const q=new T.Quaternion(),q2=new T.Quaternion(),q3=new T.Quaternion(),va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3(),X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1)
 const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a))
+const SKIN=new T.Color().setRGB(.96,.95,.95)
 const SOLE=.016          // outsole below the model origin
 
 export function explorer(scene,{onReady,onError}){
  const wrap=new T.Group();wrap.userData.explorer=true;wrap.visible=false;scene.add(wrap)
- let rig=null,girl=true,act=null,pack=null
+ let rig=null,girl=true,outfit=()=>({colors:{}}),act=null,pack=null
  unpack(bytes).then(gltf=>{
   try{rig=prepare(gltf);act=actor(rig,turn);rig.face=face(rig);pack=removablePack(rig,scene);choose(girl);onReady?.()}catch(e){onError?.(e)}
  },e=>onError?.(e))
@@ -60,11 +61,12 @@ export function explorer(scene,{onReady,onError}){
 
  function choose(value){
   girl=value;if(!rig)return
-  const who=girl?'girl':'boy',colors=PALETTE[who]
+  const who=girl?'girl':'boy',worn=outfit(who),colors={...PALETTE[who],...worn.colors}
   for(const o of rig.parts){
    const side=/^(girl|boy)/.exec(o.name)?.[0]||/^(girl|boy)/.exec(o.parent?.name||'')?.[0]
    o.visible=!side||side===who
    if(colors[o.material.name])o.material.color.set(colors[o.material.name])
+   o.material.userData.dye?.(worn.hair,who);if(/^skin/.test(o.material.name))o.material.color.set(worn.skin||'#ffffff').multiply(SKIN);if(/^brow/.test(o.material.name))o.material.color.set(worn.hair||(girl?0x805e3d:0x3d281a)).multiplyScalar(worn.hair?.55:1)
   }
  }
 
@@ -234,5 +236,5 @@ export function explorer(scene,{onReady,onError}){
  }
  // The whole world has moved by d; nothing about the pose changes.
  function shift(d){wrap.position.add(d);head.add(d);if(rig)for(const l of rig.legs)for(const v of [l.ball,l.target,l.last]){v.x+=d.x;v.z+=d.z;if(v!==l.ball)v.y+=d.y}}
- return {wrap,choose,pose,shift,get act(){return act},get pack(){return pack},get ready(){return !!rig},get rig(){return rig},get phase(){return phase},get angle(){return angle}}
+ return {wrap,choose,wear(f){outfit=f;choose(girl)},pose,shift,get act(){return act},get pack(){return pack},get ready(){return !!rig},get rig(){return rig},get phase(){return phase},get angle(){return angle}}
 }

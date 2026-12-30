@@ -23,6 +23,13 @@ footer,header{transition:opacity .8s}.calm footer{opacity:0}html:not(.touch) :is
 #tools i{font-style:normal;width:22px;height:22px;line-height:22px;text-align:center;border-radius:6px;background:#ffffff26;font-size:11px;font-weight:700}
 @media(max-width:1200px){#tools{bottom:90px}}@media(max-height:800px){html:not(.touch) #tools{bottom:90px;display:grid;grid-template-columns:auto auto}html:not(.touch) #tools[hidden]{display:none}html:not(.touch) #runs{gap:3px}html:not(.touch) #runs button{padding:5px 12px 5px 8px}}
 @media(max-width:680px){#tools{right:10px;bottom:84px}#tools button{padding:7px 10px 7px 7px;font-size:11px}}
+#picker button:not([data-id]){font-size:16px;padding:4px 11px}
+#wardrobe{position:absolute;left:30px;top:112px;width:318px;max-height:calc(100vh - 210px);overflow:auto;box-sizing:border-box;background:#102432d9;backdrop-filter:blur(12px);border:1px solid #fff4;border-radius:20px;padding:16px 18px;z-index:4}#wardrobe[hidden]{display:none}
+#wardrobe h2{font:22px Georgia;margin:0 0 8px}#wardrobe p{margin:9px 0 6px;font-size:12.5px;opacity:.85}#wardrobe small{display:block;letter-spacing:0;font-weight:500;margin-top:14px;opacity:.85}
+#wardrobe .swatches{display:flex;flex-wrap:wrap;gap:7px}#wardrobe .swatches button{position:static;width:29px;height:29px;padding:0;border-radius:50%;background:var(--c);border:2px solid #ffffff55;font-size:12px;display:block}#wardrobe .swatches button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px #7fd0ff}#wardrobe .swatches button.prize{border-style:dotted}#wardrobe .swatches button:disabled{opacity:.6;cursor:default}
+#wardrobe .done{position:absolute;right:14px;top:12px;padding:7px 14px;background:#f4faff;color:#142f43;font-weight:600}
+.touch #wardrobe{left:0;right:0;width:auto;top:auto;bottom:0;max-height:46vh;border-radius:22px 22px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}.touch #wardrobe .swatches{gap:10px}.touch #wardrobe .swatches button{width:38px;height:38px}
+.dressing #tools,.dressing #hint{display:none!important}@media(orientation:landscape){.touch #wardrobe{right:auto;width:44vw;top:0;max-height:none;border-radius:0 22px 22px 0;padding-left:calc(18px + env(safe-area-inset-left))}}
 html,body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:linear-gradient(#6f93b4,#dfeaf5);font:22px Georgia;text-shadow:0 2px 8px #23456366;z-index:9}
 #loading::before{content:'';width:42px;height:42px;border:3px solid #fff5;border-top-color:#fff;border-radius:50%;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}

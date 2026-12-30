@@ -213,6 +213,31 @@ const parts={
   assert.deepEqual(r.seen.map(s=>s[0]),['sunset','night','day']);assert.ok(r.seen[1][1]<r.day*.3&&Math.abs(r.seen[2][1]-r.day)<.1,JSON.stringify(r));assert.ok(r.seen[0][2]<.1&&r.seen[1][2]>.9&&r.seen[2][2]<.1,'lantern only at night '+JSON.stringify(r))
   assert.ok(r.fresh<-.02&&Math.abs(r.still-r.fresh)<.002,'tracks stay in clear weather '+JSON.stringify(r));assert.ok(r.weather==='flurries'&&r.filled>r.fresh*.75,'and fill in a snowstorm '+JSON.stringify(r));assert.equal(r.kept.weather,'flurries')
  },
+ // Scout waits by the cabin fire, comes when called, keeps up on foot, fetches a snowball, rides along and can be told to stay.
+ async dog(page){
+  await page.evaluate(()=>frostpine.dog.ready)
+  const r=await page.evaluate(()=>{const g=frostpine,d=g.dog,out={},run=n=>{for(let i=0;i<n;i++){now-=50-1000/30;step()}},k=g.keys,far=()=>{const s=g.get();return Math.hypot(s.x-d.data.x,s.z-d.data.z)};quiet();run(5)
+   out.start=[d.me.home,d.data.present];onkeydown({code:'KeyH'});run(3);out.outside=d.me.home
+   g.arrive(g.TRAILS[0][0]);run(30);out.cabin=[d.data.present,d.data.sit];k().KeyW=1;run(28);k().KeyW=0;run(20);out.near=far();onkeydown({code:'KeyE'});run(40);out.called=[d.me.home,far()]
+   g.arrive({to:0,arrive:[0,12,0],say:''});run(60);out.valley=[d.data.present,far()];let worst=0,inside=0;k().KeyW=1;k().ShiftLeft=1;for(let i=0;i<90;i++){run(3);worst=Math.max(worst,far());if(g.get().ice)k().KeyD=1}k().KeyW=k().KeyD=k().ShiftLeft=0;out.worst=worst;run(60);out.rest=[far(),d.data.sit]
+   g.arrive({to:0,arrive:[0,14,0],say:''});run(60);g.play.ballKey();for(let i=0;i<120&&g.play.mode!=='hold';i++)run(1);run(20);g.play.ballKey();const seen=new Set();let ran=0;for(let i=0;i<420;i++){run(1);seen.add(d.me.task);ran=Math.max(ran,far())}out.fetch=[[...seen],d.me.fetched,ran]
+   g.takeSelfie();run(150);out.selfie=[d.me.task,d.data.sit];g.selfie.stop();run(10)
+   g.visit(0);run(3);onkeydown({code:'Space'});run(120);out.ride=[!!d.data.hold,g.get().ride,far()];for(let i=0;i<80&&g.get().ride;i++)run(10);run(20);out.after=[!!d.data.hold,far(),d.me.task]
+   const o=g.drifts[3].find(o=>!o.pocket);g.arrive({to:3,arrive:[o.x,o.z+o.far+.8,0],say:''});run(20);k().KeyW=1;let wade=0;for(let i=0;i<150;i++){run(1);wade=Math.max(wade,d.data.wade)}k().KeyW=0;out.wade=[wade,far()]
+   g.arrive(g.TRAILS[0][0]);run(30);onkeydown({code:'KeyH'});run(10);out.stay=[d.me.home,d.data.sit];g.arrive({to:0,arrive:[0,12,0],say:''});run(5);out.gone=d.data.present;return out})
+  assert.deepEqual(r.start,[true,false]);assert.equal(r.outside,true);assert.deepEqual(r.cabin,[true,true]);assert.ok(r.near<1.7&&!r.called[0]&&r.called[1]<2,JSON.stringify(r));assert.ok(r.valley[0]&&r.valley[1]<2&&r.worst<7&&r.rest[0]<2.6&&r.rest[1],'keeps up '+JSON.stringify(r))
+  assert.ok(['chase','find','bring','ask'].every(t=>r.fetch[0].includes(t))&&r.fetch[1]===1&&r.fetch[2]>4,'fetches '+JSON.stringify(r));assert.deepEqual(r.selfie,['pose',true]);assert.ok(r.ride[0]&&r.ride[1]&&r.ride[2]<.6&&!r.after[0]&&r.after[1]<4,'rides along '+JSON.stringify(r));assert.ok(r.wade[0]>.8&&r.wade[1]<4,'wades '+JSON.stringify(r));assert.deepEqual([r.stay,r.gone],[[true,true],false]);return 'fetched from '+r.fetch[2].toFixed(1)+' m'
+ },
+ // Clothes change the right materials for each child and are remembered; ornaments can all be reached, are collected on touch and unlock colours.
+ async clothes(page){
+  await page.evaluate(()=>frostpine.dog.ready)
+  const r=await page.evaluate(()=>{const g=frostpine,out={},run=n=>{for(let i=0;i<n;i++){now-=50-1000/30;step()}},shell=()=>{let c;g.scene.traverse(o=>{if(o.material?.name==='shell')c=o.material.color.getHexString()});return c},click=q=>document.querySelector(q).click();localStorage.removeItem('frostpine-outfit');quiet();run(3)
+   click('#picker [data-id=girl]');click('#picker button:last-child');run(60);out.open=g.closet.open;out.locked=document.querySelectorAll('#wardrobe button:disabled').length;g.closet.put('jacket','#1f6f9c');out.girl=shell();click('#picker [data-id=boy]');run(2);out.boy=shell();click('#picker [data-id=girl]');run(2);out.again=shell();out.saved=JSON.parse(localStorage.getItem('frostpine-outfit')).girl.jacket
+   const k=g.keys();k.KeyW=1;run(60);k.KeyW=0;out.closed=!g.closet.open;out.lost=[];const seen=new Set()
+   for(const a of [0,1,2,3,5,4]){g.arrive({to:a,arrive:a===4?[2200,1.25,0]:a===0?[0,14,0]:a===3?[1700,84,0]:[...g.RUNS[a].start,0],say:''});run(3);if(a===3)out.trail=g.hunt.trail?.length||0;for(const f of g.hunt.items.filter(f=>f.area===a)){if(f.lost){out.lost.push(f.name);continue}const n=g.hunt.count;let ok=false;for(let q=0;q<6.28&&!ok;q+=.4)for(const d of [.5,.7,.9])if(a===4||g.room(f.x+Math.sin(q)*d,f.z+Math.cos(q)*d,.2)){g.arrive({to:a,arrive:[f.x+Math.sin(q)*d,f.z+Math.cos(q)*d,0],say:''});ok=true;break}run(3);if(g.hunt.count>n)seen.add(f.name)}}
+   out.seen=seen.size;out.kept=JSON.parse(localStorage.getItem('frostpine-finds')).length;g.arrive({to:0,arrive:[0,14,0],say:''});run(3);click('#picker button:last-child');run(5);out.unlocked=document.querySelectorAll('#wardrobe button:disabled').length;return out})
+  assert.ok(r.open&&r.closed&&r.locked===5&&r.unlocked===0,JSON.stringify(r));assert.ok(r.girl===r.again&&r.girl!==r.boy&&r.saved==='#1f6f9c',JSON.stringify(r));assert.ok(!r.lost.length&&r.seen===15&&r.kept===15&&r.trail>30,JSON.stringify(r));return r.seen+' ornaments'
+ },
  // A selfie: the child turns to the lens, strikes every pose, is photographed by name with whoever is behind, and walks off again.
  async selfie(page){
   const r=await page.evaluate(()=>{const g=frostpine,out={poses:[]},run=n=>{for(let i=0;i<n;i++){now-=50-1000/30;step()}};quiet();g.arrive({to:0,arrive:[2,16,2.9],say:''});g.play.build(2.6,20.5,0);run(5);onkeydown({code:'KeyT'});run(60)

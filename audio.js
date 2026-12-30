@@ -42,6 +42,8 @@ export function soundscape(){
   // An elk bugle climbs in steps to a long clear note, then falls away into grunts.
   elk(v,s,alarm){if(alarm)return voice([[0,900,0],[.03,1150,1],[.12,640,.7],[.22,420,0]],{wave:'triangle',volume:v*.7,side:s});whistle([[0,330,0],[.18,430,.5],[.42,660,.8],[.62,980,.9],[.85,1320,1],[1.75,1360,.95],[2.05,900,.5],[2.35,420,0]],v*.42,s,6);voice([[0,165,0],[.2,215,.5],[.7,330,.35],[1.6,340,.25],[2.2,200,0]],{volume:v*.20,side:s,throat:[[520,3,1]]});for(const d of [2650,3000])later(d,()=>voice([[0,190,0],[.04,170,1],[.17,120,0]],{volume:v*.4,side:s,throat:[[380,3,1]]}))},
   moose(v,s,alarm){const n=alarm?1:2+random()*2|0;for(let i=0;i<n;i++)later(i*1050,()=>voice([[0,118,0],[.07,132,.9],[.22,112,1],[.40,88,0]],{volume:v*.95,side:s,breath:.25,throat:[[300,3,1],[620,4,.5]]}))},
+  // A young dog: a short rising yap that breaks downwards, with a little breath in it.
+  dog(v,s){const k=R(.94,1.08);voice([[0,250*k,0],[.018,560*k,1],[.055,500*k,.95],[.11,300*k,.35],[.15,190*k,0]],{volume:v*1.05,side:s,throat:[[620,1.6,1],[1250,2.6,.8],[2600,4,.22]],breath:.35})},
   fox(v,s){const n=2+random()*2|0;for(let i=0;i<n;i++)later(i*R(330,390),()=>voice([[0,430,0],[.03,760,1],[.09,820,.8],[.17,480,0]],{volume:v*.62,side:s,throat:[[900,2.5,1],[1700,4,.45]]}))},
   squirrel(v,s,alarm){const n=alarm?16:9;for(let i=0;i<n;i++)later(i*(68+i*3),()=>voice([[0,1500,0],[.008,2050,1],[.035,1250,0]],{wave:'triangle',volume:v*.34,side:s,dark:4200}))},
   // Rabbits hardly ever make a sound, but thump the ground when they are worried.
@@ -58,6 +60,8 @@ export function soundscape(){
   smash(f){play(pick(creak),.55+.25*f,.55,0,1000);play(pick(knock),.8*f,.5,0,240);for(let i=0;i<9;i++)later(70+i*85+random()*50,()=>play(pick(random()<.5?crunch:creak),R(.08,.30)*(1-i/10),R(.55,1.1),R(-.5,.5),1800))},
   shutter(){play(pops[2],.22,1.1);later(75,()=>play(pops[1],.18,1.1))},
   // An animal at this distance (metres) and side (-1 left, 1 right).
+  chime(){if(ctx&&on)[[0,1568],[110,2093],[220,2637],[360,3136]].forEach(([w,f])=>later(w,()=>voice([[0,f,0],[.006,f,1],[.12,f,.35],[.7,f,0]],{wave:'sine',volume:.075,dark:9000})))},
+  whistle(){if(ctx&&on){whistle([[0,1150,0],[.05,1300,1],[.24,1750,1],[.30,1780,0]],.10,0,0);later(390,()=>whistle([[0,1750,0],[.04,1800,1],[.20,1250,.9],[.30,1180,0]],.10,0,0))}},
   call(kind,distance,side,alarm=false){if(!ctx||!on||!CALLS[kind])return;const v=1/(1+(distance/9)**1.4);if(v>.02)CALLS[kind](v,side*.85,alarm)},
   hooves(distance,side,heavy){const v=1/(1+distance/7);if(ctx&&v>.08)play(pick(creak),.20*v*heavy,R(.7,.9),side*.8,700)},
   toggle(){on=!on;try{localStorage.setItem(KEY,on?'on':'off')}catch{}wake();return on},

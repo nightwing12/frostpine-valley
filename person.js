@@ -41,10 +41,12 @@ export function eye(m,bones){
 // Hair: strands are cut out along the edges and tips of each lock, and light runs along them in two bands.
 export function hair(m){
  m.side=T.DoubleSide;m.roughness=.78;m.envMapIntensity=.55;m.normalScale?.setScalar(.35)
- return compile(m,'hair',s=>{s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nfloat hh(float n){return fract(sin(n*91.345)*47453.5453);}float strand;')
+ const dye={value:new T.Color()},dyed={value:0};m.userData.dye=(c,who)=>{dyed.value=c?1:0;if(c)dye.value.set(c).multiplyScalar(who==='girl'?1/.36:1/.040)}
+ return compile(m,'hair',s=>{s.uniforms.uDye=dye;s.uniforms.uDyed=dyed;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uDye;uniform float uDyed;float hh(float n){return fract(sin(n*91.345)*47453.5453);}float strand;')
   .replace('#include <color_fragment>',`float cover=vColor.a;{// Strands are never drawn finer than the screen can show; far away several share one.
    float q=vMapUv.x*110.,wide=fwidth(q),share=exp2(ceil(log2(max(wide*1.5,1.))));q/=share;float id=floor(q),far=smoothstep(6.,14.,wide);strand=mix(hh(id+share),.5,far);float need=mix(strand*.90+.06+.35*abs(fract(q)-.5),.42,far);if(cover<.97&&cover<need)discard;}
-   diffuseColor.rgb*=vColor.rgb*(.88+.24*strand)*mix(.78,1.,smoothstep(0.,.6,cover));`)
+   diffuseColor.rgb*=vColor.rgb*(.88+.24*strand)*mix(.78,1.,smoothstep(0.,.6,cover));
+   diffuseColor.rgb=mix(diffuseColor.rgb,uDye*dot(diffuseColor.rgb,vec3(.3,.59,.11)),uDyed);`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    {vec3 X=dFdx(vViewPosition),Y=dFdy(vViewPosition);vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv);vec3 along=X*uy.x-Y*ux.x;float n=dot(along,along);along=n>1e-16?along/sqrt(n):vec3(0.,1.,0.);vec3 N=normalize(vNormal)*(gl_FrontFacing?1.:-1.);
     #if NUM_DIR_LIGHTS>0

@@ -1,4 +1,4 @@
-"""Builds the four-legged wildlife: deer, elk, moose, fox and squirrel (character/*.blend and assets/*.glb).
+"""Builds the four-legged wildlife: deer, elk, moose, fox, squirrel and the dog (character/*.blend and assets/*.glb).
 
 Run with one species name; every one is an original model with its own proportions. Metres, Blender axes, nose towards -Y. Bodies are smooth tubes joined
 into one skin; colour and coat length are painted per vertex; the game solves the legs, so no clips are stored.
@@ -42,6 +42,14 @@ fox=dict(voxel=.0033,tris=8500,coat=.066,
  fore=([(.035,-.135,.275),(.038,-.10,.215),(.035,-.115,.125),(.035,-.115,.031),(.035,-.146,.013)],[(.022,.045),(.0160,.0250),(.0110,.0125),(.0100,.0110),(.0120,.0105)],(.0130,.017),(.0092,.0104)),
  tail=([(.205,.335),(.30,.300),(.42,.232),(.54,.185)],[(.020,.020),(.036,.036),(.045,.045),(.014,.014)]),
  ear=((.030,-.262,.452),(.36,.10,.92),.060,.0275),eye=(-.318,.4265,.0098)),
+dog=dict(voxel=.0052,tris=11000,coat=.058,
+ torso=([(.355,.505),(.29,.505),(.15,.485),(0,.465),(-.16,.460),(-.28,.478),(-.345,.505)],[(.045,.055),(.086,.102),(.090,.108),(.098,.124),(.102,.142),(.086,.125),(.05,.08)]),
+ neck=([(-.24,.505),(-.32,.580),(-.385,.650),(-.42,.692)],[(.084,.118),(.078,.096),(.070,.080),(.062,.066)]),
+ head=([(-.385,.705),(-.440,.724),(-.500,.710),(-.560,.680),(-.622,.660),(-.652,.651)],[(.058,.060),(.076,.070),(.064,.060),(.041,.043),(.0315,.033),(.0215,.023)]),
+ hind=([(.055,.265,.50),(.074,.155,.365),(.062,.335,.205),(.062,.320,.055),(.062,.268,.020)],[(.054,.106),(.041,.070),(.0185,.027),(.0190,.0205),(.0250,.0190)],(.026,.041),(.0170,.0200)),
+ fore=([(.060,-.215,.440),(.066,-.155,.335),(.060,-.182,.195),(.060,-.182,.048),(.060,-.230,.020)],[(.039,.074),(.028,.041),(.0210,.0235),(.0190,.0205),(.0255,.0190)],(.0235,.030),(.0182,.0195)),
+ tail=([(.330,.545),(.430,.615),(.445,.715),(.355,.775),(.255,.735)],[(.028,.028),(.038,.038),(.044,.044),(.040,.040),(.016,.016)]),
+ ear=((.046,-.418,.778),(.30,.10,.95),.088,.036),eye=(-.518,.733,.0135)),
 squirrel=dict(voxel=.00125,tris=6500,coat=.034,
  torso=([(.060,.045),(.045,.052),(.02,.060),(-.01,.058),(-.035,.054),(-.05,.054),(-.06,.056)],[(.012,.014),(.024,.028),(.027,.032),(.024,.028),(.020,.023),(.017,.020),(.012,.014)]),
  neck=([(-.045,.057),(-.056,.064),(-.066,.071),(-.072,.076)],[(.016,.019),(.0155,.017),(.015,.016),(.0145,.0155)]),
@@ -52,7 +60,7 @@ squirrel=dict(voxel=.00125,tris=6500,coat=.034,
  ear=((.0112,-.068,.0975),(.42,.25,.87),.0150,.0078),eye=(-.0875,.0852,.0044)))
 P=SPEC[KIND]
 # Build, judged against photographs of the living animals: torso, neck, head, head length, legs, tail.
-BUILD=dict(deer=(1.06,1.30,1.17,.92,1.12,1.1),elk=(1.08,1.30,1.17,.90,1.14,1.1),moose=(1.05,1.15,1.15,.97,1.13,1.1),fox=(1.10,1.26,1.16,.86,1.16,1.25),squirrel=(1.12,1.20,1.24,.84,1.10,1.25))[KIND]
+BUILD=dict(deer=(1.06,1.30,1.17,.92,1.12,1.1),elk=(1.08,1.30,1.17,.90,1.14,1.1),moose=(1.05,1.15,1.15,.97,1.13,1.1),fox=(1.10,1.26,1.16,.86,1.16,1.25),squirrel=(1.12,1.20,1.24,.84,1.10,1.25),dog=(1.12,1.34,1.30,.90,1.36,1.25))[KIND]
 grow=lambda part,k:(part[0],[(a*k,b*k) for a,b in part[1]])
 P['torso']=grow(P['torso'],BUILD[0]); P['neck']=grow(P['neck'],BUILD[1]); P['tail']=grow(P['tail'],BUILD[5]); q0_=np.array(P['head'][0][1]); near=lambda q:tuple(q0_+(np.array(q)-q0_)*BUILD[3]) if q[0]<q0_[0] else q
 P['head']=([near(q) for q in P['head'][0]],[(a*BUILD[2],b*BUILD[2]) for a,b in P['head'][1]]); P['eye']=(*near(P['eye'][:2]),P['eye'][2])
@@ -167,6 +175,13 @@ elif KIND=='fox':
     C=np.tile(lin((.74,.40,.17)),(len(V),1)); C=mix(C,(.56,.27,.12),.6*st(.2,.95,nz)); C=mix(C,(.83,.56,.32),.35*grain*st(.6,-.2,nz)); C=mix(C,(.93,.90,.86),st(-.3,-.85,nz)*st(.225,.25,z)*(1-ontail)); front=st(-.13,-.20,y); C=mix(C,(.95,.93,.90),front*st(-.02,-.55,nz)*(1-onhead)); C=mix(C,(.10,.08,.075),np.where(y<0,st(.225,.13,z),st(.165,.09,z))*(1-ontail))
     C=mix(C,(.96,.95,.93),onhead*st(.004,-.010,z-axis)*st(-.255,-.285,y)); C=mix(C,(.30,.17,.10),.55*eyes(.060)*st(-.30,-.335,y)); C=mix(C,(.62,.32,.14),.45*ontail*grain); C=mix(C,(.16,.11,.09),.35*ontail*st(.38,.47,y)); C=mix(C,(.97,.96,.94),ontail*st(.468,.492,y))
     C=mix(C,(.50,.40,.31),.55*st(.02,.16,y)*st(.1,.9,nz)); L=np.full(len(V),.030); L+=.016*st(-.03,-.17,y)*(1-onhead)*st(.5,-.4,nz)+.036*ontail*st(.21,.30,y); L=np.where(onhead>.5,np.maximum(.016+.022*st(-.285,-.262,y)*st(.02,-.02,z-axis),.0),L); L*=1-.80*st(.22,.14,z)*(1-ontail); L*=1-.66*onhead*st(-.27,-.33,y); L*=1-.25*onhead
+elif KIND=='dog':
+    # A young husky: slate saddle, white below, a white face with a dark cap and brow, a plumed tail.
+    side_=st(-.45,.15,nz); C=np.tile(lin((.95,.94,.92)),(len(V),1)); top_=np.clip(side_*st(belly+.02,mid[1]+.02,z)*(1-legz),0,1)*(1-onhead)*(1-ontail); C=mix(C,(.44,.44,.47),top_); C=mix(C,(.17,.175,.20),top_*st(mid[1]+.02,back-.02,z)); C=mix(C,(.62,.60,.58),.35*grain*top_)
+    C=mix(C,(.30,.31,.34),.75*st(.34,.27,z)*0); C=mix(C,(.40,.40,.43),.7*np.maximum(st(.10,.0,np.abs(z-.40)),0)*st(.05,.075,np.abs(V[:,0]))*st(-.1,.5,np.abs(N[:,0]))*(1-onhead)*(1-ontail)*st(.30,.36,z))
+    cap=onhead*st(ey[1]-.012,ey[1]+.026,z+.35*(np.abs(V[:,0])-.03))*st(-.565,-.525,y); C=mix(C,(.155,.16,.185),cap); C=mix(C,(.155,.16,.185),onhead*st(.052,.070,np.abs(V[:,0]))*st(ey[1]-.05,ey[1]-.01,z)*st(-.50,-.46,y)); C=mix(C,(.155,.16,.185),.85*onhead*st(.012,.004,np.abs(V[:,0]))*st(-.60,-.54,y)*st(.2,.6,nz))
+    C=mix(C,(.97,.96,.95),pair(V,(.026,ey[0]-.004,ey[1]+.026),(.016,.022,.011))*1.2); C=mix(C,(.17,.175,.20),onneck*st(.0,.6,nz)*(1-onhead)); C=mix(C,(.20,.205,.23),ontail*st(.65,.2,np.hypot(y-.36,z-.70)/.10)*0+ontail*st(-.1,.5,N[:,1]*.6+nz*.5)*.9)
+    L=np.full(len(V),.026); L+=.012*st(-.05,-.22,y)*(1-onhead)*st(.6,-.4,nz)+.030*ontail*st(.55,.62,z); L*=1-.58*st(.30,.14,z)*(1-ontail); L*=1-.58*onhead; L*=1-.35*onhead*st(-.50,-.56,y); L*=1-.75*st(.040,.012,np.abs((z-.604)*.72+(y+.338)*-.70))*st(1.7,1.2,D[1])
 elif KIND=='squirrel':
     C=np.tile(lin((.47,.39,.32)),(len(V),1)); C=mix(C,(.55,.36,.22),.55*st(.3,.95,nz)); C=mix(C,(.62,.42,.27),.6*legz); C=mix(C,(.38,.32,.27),.35*grain); C=mix(C,(.95,.93,.90),st(-.1,-.7,nz)*(1-ontail)); C=mix(C,(.94,.91,.87),onhead*st(.0,-.005,z-axis+.002)); C=mix(C,(.95,.92,.87),.95*eyes(.050)); C=mix(C,(.56,.36,.20),.9*ontail); C=mix(C,(.17,.13,.10),.7*ontail*st(.45,.95,np.abs(N[:,0]))); C=mix(C,(.62,.36,.20),.6*st(.022,.012,z)*(1-ontail))
     L=np.full(len(V),.0062); L+=.0150*ontail*st(.050,.080,z); L*=1-.70*st(.028,.012,z)*(1-ontail); L*=1-.55*onhead
@@ -174,7 +189,7 @@ else:
     C=np.tile(lin((.215,.165,.135)),(len(V),1)); C=mix(C,(.43,.32,.23),.72*st(-.05,.75,nz)*st(-1.0,-.6,y)*(.75+.25*grain)); C=mix(C,(.30,.24,.20),.30*grain); C=mix(C,(.135,.105,.09),.6*st(-.1,-.8,nz)*(1-legz)); C=mix(C,(.40,.35,.30),.55*legz); C=mix(C,(.57,.52,.46),.85*st(.86,.62,z)); C=mix(C,(.62,.57,.51),.6*inner)
     C=mix(C,(.255,.195,.155),.8*onhead); C=mix(C,(.40,.325,.27),.62*onhead*st(-1.42,-1.62,y)); C=mix(C,(.13,.10,.085),.7*eyes(.024)); C=mix(C,(.13,.10,.085),.7*st(1.6,1.1,D[4]))
     L=np.full(len(V),.036); L+=.028*st(.2,.9,nz)*st(-.05,-.35,y)*st(-1.1,-.7,y); L-=.014*st(1.7,1.0,D[4])*(1+.6*st(1.36,1.20,z))+.012*onneck; L*=1-.74*legz; L*=1-.60*onhead; L=np.maximum(L,.011)
-nose=muzzle({'deer':.030,'elk':.034,'moose':.022,'fox':.034,'squirrel':.013}[KIND])*st(-.25,.25,z-tip[1]+.012*u+.0*y) if KIND!='moose' else .8*g(V,(0,tip[0]-.02,tip[1]+.05),(.022,.03,.035)); nose=nose*onhead*st(.02,-.01,y-(tip[0]+.028*u))
+nose=muzzle({'deer':.030,'elk':.034,'moose':.022,'fox':.034,'squirrel':.013,'dog':.036}[KIND])*st(-.25,.25,z-tip[1]+.012*u+.0*y) if KIND!='moose' else .8*g(V,(0,tip[0]-.02,tip[1]+.05),(.022,.03,.035)); nose=nose*onhead*st(.02,-.01,y-(tip[0]+.028*u))
 hole=np.clip(pair(V,no,(.0095*u,.010*u,.0075*u))*1.3,0,1); mouth=onhead*st(.0052*u,.002*u,np.abs(z-(np.interp(y,[tip[0],hd[-3][0]],[tip[1]-.35*hr[-1][1],hd[-3][1]-.55*hr[-3][1]]))))*st(hd[-3][0]+.01*u,hd[-3][0]-.02*u,y)*st(.3,.0,nz)
 C=mix(C,(.085,.075,.075),nose*(.95 if KIND!='moose' else .6)); hole=st(1.1,.6,comma(V)) if KIND=='moose' else hole; C=mix(C,(.035,.03,.03),hole); C=mix(C,(.12,.10,.09),.75*mouth); L*=1-.95*np.clip(nose+hole,0,1); L*=1-.5*mouth
 # Creases and hollows see less sky: bake that softly into the colour.
@@ -190,18 +205,18 @@ C=C*(.42+.62*np.clip(sky,0,1)**.8)[:,None]
 # ---- eyes sit just proud of the socket ----
 def side(yy,zz): i=np.hypot(y-yy,z-zz)<.022*u; return V[i,0].max()
 ex=side(ey[0],ey[1]); er=ey[2]; eyeat=[(m*(ex-er*.52),ey[0],ey[1]) for m,_ in SIDES]
-for e in eyeat: k_=np.linalg.norm(V-e,axis=1)/er; C=mix(C,(.06,.045,.04),st(1.55,1.12,k_) if KIND!='fox' else st(2.0,1.25,k_)); L*=1-.97*(st(1.9,1.2,k_) if KIND!='fox' else st(2.6,1.7,k_))
+for e in eyeat: k_=np.linalg.norm(V-e,axis=1)/er; C=mix(C,(.06,.045,.04),st(1.55,1.12,k_) if KIND not in('fox','dog') else st(2.0,1.25,k_)); L*=1-.97*(st(1.9,1.2,k_) if KIND!='fox' else st(2.6,1.7,k_))
 sets=[(V,F,N,C,L,W)]
 def one(n,count): w=np.zeros((count,len(NAMES))); w[:,IX[n]]=1; return w
 # Leaf ears: outside, rim and pale bowl in one closed strip.
 base,axis_,EL,EW=P['ear']
 for m,s in SIDES:
     nv,nu=24,20; t=np.linspace(0,1,nv); T0=np.array([axis_[0]*m,axis_[1],axis_[2]]); T0/=np.linalg.norm(T0); bend=np.array([-.10*m,.02,.16])*EL; c0=np.array([base[0]*m,base[1],base[2]])-T0*EL*.06; path=c0+T0*(t*EL)[:,None]+bend*((t**2)[:,None]); T=np.gradient(path,axis=0); T/=np.linalg.norm(T,axis=1)[:,None]
-    wd=EW*(np.sin(np.pi*np.clip(t*.79+.17,0,1))**.75*(1-t**7) if KIND!='fox' else 1.12*(1-t**1.35)**.85*st(-.35,.12,t))+.002*u; out=np.tile([m*.38,-.86,-.10],(nv,1)); out-=T*(out*T).sum(1)[:,None]; out/=np.linalg.norm(out,axis=1)[:,None]; A=np.cross(T,out); a=np.arange(nu)*2*np.pi/nu; c,sn=np.cos(a),np.sin(a); bowl=.72*wd[:,None]*c**2
+    wd=EW*(np.sin(np.pi*np.clip(t*.79+.17,0,1))**.75*(1-t**7) if KIND not in('fox','dog') else 1.12*(1-t**1.35)**.85*st(-.35,.12,t))+.002*u; out=np.tile([m*.38,-.86,-.10],(nv,1)); out-=T*(out*T).sum(1)[:,None]; out/=np.linalg.norm(out,axis=1)[:,None]; A=np.cross(T,out); a=np.arange(nu)*2*np.pi/nu; c,sn=np.cos(a),np.sin(a); bowl=.72*wd[:,None]*c**2
     Q=path[:,None]+A[:,None]*(wd[:,None]*c)[...,None]+out[:,None]*(bowl+.0035*u*sn)[...,None]; Q[-1]=Q[-1].mean(0); E_=Q.reshape(-1,3); Fe=np.array(G.quads(nv,nu)); n=normals(E_,Fe)
     if (n*(E_-np.repeat(Q.mean(1),nu,0))).sum(1).mean()<0: Fe=Fe[:,::-1]; n=-n
     Fe=np.r_[Fe[:,[0,1,2]],Fe[:,[0,2,3]]]
-    inn=(np.tile(sn,nv)>.1); tt=np.repeat(t,nu); cc=np.tile(np.abs(c),nv); outc,rim,inc={'deer':((.42,.35,.29),(.20,.165,.14),(.88,.84,.79)),'elk':((.33,.24,.18),(.16,.115,.09),(.66,.57,.46)),'moose':((.25,.19,.155),(.13,.10,.085),(.44,.38,.33)),'fox':((.13,.10,.09),(.09,.07,.065),(.86,.80,.72)),'squirrel':((.45,.35,.28),(.28,.20,.15),(.74,.62,.52))}[KIND]
+    inn=(np.tile(sn,nv)>.1); tt=np.repeat(t,nu); cc=np.tile(np.abs(c),nv); outc,rim,inc={'deer':((.42,.35,.29),(.20,.165,.14),(.88,.84,.79)),'elk':((.33,.24,.18),(.16,.115,.09),(.66,.57,.46)),'moose':((.25,.19,.155),(.13,.10,.085),(.44,.38,.33)),'fox':((.13,.10,.09),(.09,.07,.065),(.86,.80,.72)),'squirrel':((.45,.35,.28),(.28,.20,.15),(.74,.62,.52)),'dog':((.15,.155,.18),(.12,.12,.135),(.90,.84,.80))}[KIND]
     Ce=np.where(inn[:,None],lin(inc),lin(outc)); Ce=mix(Ce,rim,.85*st(.78,.99,tt)); Ce=mix(Ce,rim,.6*st(.86,1,cc)); Ce=mix(Ce,(.30,.22,.19),.55*inn*st(.5,.1,cc)*st(.75,.3,tt)); Le=np.where(inn,.010*u*st(.25,.8,cc)+.0015,.0060*u)*(1-.4*tt); b0=st(.12,.0,tt); we=np.zeros((len(E_),len(NAMES))); we[:,IX['ear'+s]]=1-b0; we[:,IX['head']]=b0; sets.append((E_,Fe,n,Ce,Le,we))
 ad=bpy.data.armatures.new('Rig'); rig=bpy.data.objects.new('Rig',ad); sc.collection.objects.link(rig); bpy.context.view_layer.objects.active=rig; bpy.ops.object.mode_set(mode='EDIT')
 for n,(p,h) in B.items(): e=ad.edit_bones.new(n); e.head=h; e.tail=np.array(h)+[0,0,.05]; e.parent=ad.edit_bones[p] if p else None
@@ -219,10 +234,11 @@ def build(name,sets,rough):
 build('fur',sets,.95)
 def ball(c,r,color,seg=20):
     t=np.linspace(0,np.pi,seg//2+1); a=np.arange(seg)*2*np.pi/seg; n=np.stack([np.sin(t)[:,None]*np.cos(a),np.sin(t)[:,None]*np.sin(a),np.repeat(np.cos(t)[:,None],seg,1)],2); Q=(n*r+c).reshape(-1,3); return Q,np.array(G.outward(Q.reshape(len(t),seg,3))),n.reshape(-1,3),np.tile(lin(color),(len(Q),1)),np.zeros(len(Q)),one('head',len(Q))
-eyes_=[ball(np.array(e),np.array([.93,1.06,1])*er,(.075,.048,.036) if KIND!='fox' else (.60,.34,.09),20 if KIND!='fox' else 48) for e in eyeat]
-if KIND=='fox':                                       # amber iris, dark rim and an upright pupil
+if KIND=='dog': build('nose',[ball(np.array([0,tip[0]-hr[-1][0]*.62,tip[1]+hr[-1][1]*.38]),np.array([.0195,.0135,.0145]),(.075,.07,.075),20)],.32)
+eyes_=[ball(np.array(e),np.array([.93,1.06,1])*er,{'fox':(.60,.34,.09),'dog':(.42,.66,.86)}.get(KIND,(.075,.048,.036)),48 if KIND in('fox','dog') else 20) for e in eyeat]
+if KIND in('fox','dog'):                              # amber iris, dark rim and an upright pupil
     for (m,_),e in zip(SIDES,eyes_):
-        o_=np.array([m*.80,-.58,.12]); o_/=np.linalg.norm(o_); n_=e[2]; f_=n_@o_; s_=np.cross(o_,[0,0,1]); s_/=np.linalg.norm(s_); a_=np.hypot((n_@s_)*1.5,n_@np.cross(s_,o_)); e[3][:]=mix(mix(e[3],(.05,.035,.03),st(.80,.68,f_)),(.02,.018,.018),st(.42,.34,a_)*(f_>0))
+        o_=np.array([m*.80,-.58,.12]); o_/=np.linalg.norm(o_); n_=e[2]; f_=n_@o_; s_=np.cross(o_,[0,0,1]); s_/=np.linalg.norm(s_); a_=np.hypot((n_@s_)*(1.5 if KIND=='fox' else 1),n_@np.cross(s_,o_)); e[3][:]=mix(mix(e[3],(.05,.035,.03),st(.80,.68,f_)),(.02,.018,.018),(st(.42,.34,a_) if KIND=='fox' else st(.60,.52,a_))*(f_>0))
 build('eyes',eyes_,.05)
 # ---- cloven hooves: two curved toes each ----
 hoof=[]; hw,hl,hh=P.get('hoof',(0,0,0))
@@ -235,8 +251,14 @@ for m,s in SIDES if hw else ():
             for i,h in enumerate(np.linspace(0,1,8)):
                 ln=hl*(.50*(1-h)+.30*h); cy=c[1]-hl*.30*(1-h)**1.3+hl*.08*h; a=np.arange(16)*2*np.pi/16; fr=np.sin(a); x=np.cos(a)*hw*.50*(1-.10*h)*(1-.50*np.clip(-fr,0,1)**2*(1-h*.5)); rows.append(np.stack([c[0]+x-k*hw*.16*np.clip(-fr,0,1)*(1-h),cy+fr*ln,np.full(16,h*hh)],1))
             Q=np.array(rows); Q=np.concatenate([Q[:1]*0+Q[0].mean(0),Q,Q[-1:]*0+Q[-1].mean(0)]); q0=Q.reshape(-1,3); Fh=np.array(G.outward(Q)); hoof.append((q0,Fh,normals(q0,Fh),np.tile(lin((.115,.095,.08)),(len(q0),1))*(.75+.5*np.repeat(np.linspace(0,1,len(Q)),16))[:,None],np.zeros(len(q0)),one(b+s,len(q0))))
-if KIND in('fox','squirrel'):
-    wh=[]; nz_=hd[-2]; ln=.052*u if KIND=='fox' else .021
+if KIND=='dog':                                       # a red collar with a brass tag
+    c0=np.array([0,-.342,.600]); d_=np.array([0,-.70,.72]); d_/=np.linalg.norm(d_); s_=np.array([1.,0,0]); f_=np.cross(d_,s_); a=np.arange(40)*2*np.pi/40; pts=c0+s_*(np.cos(a)*.103)[:,None]+f_*(np.sin(a)*.119)[:,None]; out_=s_*(np.cos(a))[:,None]+f_*(np.sin(a))[:,None]
+    Q=np.array([[p+o_*x_+d_*y_ for x_,y_ in((.004,-.013),(.004,.013),(-.004,.013),(-.004,-.013))] for p,o_ in zip(pts,out_)]); q0=Q.reshape(-1,3); fc=np.array([[i*4+j,i*4+(j+1)%4,((i+1)%40)*4+(j+1)%4,((i+1)%40)*4+j] for i in range(40) for j in range(4)]); nn=normals(q0,fc)
+    if ((q0-c0)*nn).sum(1)[::4].mean()<0: fc=fc[:,::-1]; nn=normals(q0,fc)
+    w_=one('neckA',160)*.5+one('neckB',160)*.5; low_=pts[pts[:,2].argmin()]; tag=ball(low_+np.array([0,-.012,-.024]),np.array([.019,.005,.019]),(.86,.62,.22),16)
+    build('collar',[(q0,fc,nn,np.tile(lin((.74,.10,.10)),(160,1)),np.zeros(160),w_),(*tag[:5],one('neckA',len(tag[0]))*.5+one('neckB',len(tag[0]))*.5)],.45)
+if KIND in('fox','squirrel','dog'):
+    wh=[]; nz_=hd[-2]; ln=.052*u if KIND!='squirrel' else .021
     for m in(1,-1):
         for i in range(5):
             p=np.array([hr[-2][0]*.8*m,nz_[0]+.004*i*u,nz_[1]+.004*u*(i-2)]); d_=np.array([.92*m,.10+.12*i,-.18+.12*i]); Q=G.sweep([p,p+d_*ln*.7,p+d_*ln*1.4,p+d_*ln*2-[0,0,.12*ln]],[(0,.0012*u,.0012*u),(1,.0003*u,.0003*u)],7,4); q0=Q.reshape(-1,3); f_=np.array(G.outward(Q)); wh.append((q0,f_,normals(q0,f_),np.tile(lin((.12,.10,.09)),(28,1)),np.zeros(28),one('head',28)))

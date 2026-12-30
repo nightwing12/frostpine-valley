@@ -21,5 +21,5 @@ def glb(name):
         if 'min' in a: a['min']=x.reshape(-1,c).min(0).tolist(); a['max']=x.reshape(-1,c).max(0).tolist()
     t=json.dumps(j,separators=(',',':')).encode(); t+=b' '*(-len(t)%4); out=struct.pack('<III',0x46546C67,2,28+len(t)+len(d))+struct.pack('<II',len(t),0x4E4F534A)+t+struct.pack('<II',len(d),0x4E4942)+bytes(d)
     return gzip.compress(out,9,mtime=0)
-for n in('child','bunny','deer','elk','moose','fox','squirrel'):
+for n in('child','bunny','deer','elk','moose','fox','squirrel','dog'):
     z=glb(n+'.glb'); open(os.path.join(A,n+'.glb.gz'),'wb').write(z); print(n,len(z))

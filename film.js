@@ -21,8 +21,8 @@ export function film(renderer){
  const stage=new T.Scene();stage.add(tri)
  const shared={uDepth:{value:main.depthTexture},uClip:{value:new T.Vector2()},uLens:{value:new T.Vector2()}}
  const pass=(frag,uniforms={},extra={})=>new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:VERT,fragmentShader:HEAD+frag,uniforms:{uSize:{value:new T.Vector2()},...uniforms},depthTest:false,depthWrite:false,toneMapped:false,...extra})
- const shrink=pass(`uniform sampler2D uFrom;uniform float uFirst;void main(){vec2 u=gl_FragCoord.xy/uSize,e=.5/uSize;vec3 a=texture(uFrom,u).rgb,s=a*4.;float w=4.;
-   for(int i=0;i<4;i++){vec2 q=vec2(i&1,i>>1)*2.-1.;vec3 c=texture(uFrom,u+q*e).rgb;s+=c*2.;w+=2.;c=texture(uFrom,u+(i<2?vec2(q.x*2.,0.):vec2(0.,q.x*2.))*e).rgb;s+=c;w+=1.;}
+ const shrink=pass(`uniform sampler2D uFrom;uniform float uFirst;void main(){vec2 u=gl_FragCoord.xy/uSize,e=.5/uSize;vec3 a=max(texture(uFrom,u).rgb,0.),s=a*4.;float w=4.;
+   for(int i=0;i<4;i++){vec2 q=vec2(i&1,i>>1)*2.-1.;vec3 c=max(texture(uFrom,u+q*e).rgb,0.);s+=c*2.;w+=2.;c=max(texture(uFrom,u+(i<2?vec2(q.x*2.,0.):vec2(0.,q.x*2.))*e).rgb,0.);s+=c;w+=1.;}
    s/=w;if(uFirst>.5){if(!(dot(s,vec3(1.))<1e4))s=vec3(0.);s=min(s,vec3(14.));}o=vec4(s,1.);}`,{uFrom:{value:null},uFirst:{value:0}})
  const grow=pass(`uniform sampler2D uFrom,uBase;uniform float uWide;void main(){vec2 u=gl_FragCoord.xy/uSize,e=1./uSize;vec3 s=texture(uFrom,u).rgb*4.;
    for(int i=0;i<4;i++){vec2 q=vec2(i&1,i>>1)*2.-1.;s+=texture(uFrom,u+q*e).rgb+texture(uFrom,u+(i<2?vec2(q.x,0.):vec2(0.,q.x))*e).rgb*2.;}
@@ -38,7 +38,7 @@ export function film(renderer){
    for(int i=0;i<N;i++){vec2 q=clamp(u,0.,1.);float open=step(.99995,texture(uDepth,q).r)+smoothstep(380.,600.,far(q));c+=min(texture(uFrom,q).rgb,vec3(4.))*min(open,1.)*w;t+=w;w*=.955;u+=s;}
    o=vec4(c/t,1.);}`,{...shared,uSun:{value:new T.Vector2()},uFrom:{value:null}})
  const print=pass(DEPTH+`uniform sampler2D uFrom,uGlow,uSoft,uSofter,uAo,uRays;uniform float uExposure,uBloom,uShade,uShaft,uFocus,uBlur,uTime,uWarm;uniform vec2 uAoSize;${FILM}
-   void main(){vec2 u=gl_FragCoord.xy/uSize;float z=far(u);vec3 c=texture(uFrom,u).rgb;
+   void main(){vec2 u=gl_FragCoord.xy/uSize;float z=far(u);vec3 c=max(texture(uFrom,u).rgb,0.);
     if(!(dot(c,vec3(1.))<1e5))c=vec3(1.);
     // A touch of local sharpness, which matters most when the picture is drawn smaller than the screen.
     {vec2 e=1./uSize;vec3 n=(texture(uFrom,u+vec2(e.x,0.)).rgb+texture(uFrom,u-vec2(e.x,0.)).rgb+texture(uFrom,u+vec2(0.,e.y)).rgb+texture(uFrom,u-vec2(0.,e.y)).rgb)*.25;vec3 d=c-n;c+=clamp(d*.28,-.06,.06);}
