@@ -57,12 +57,12 @@ export function snowfield(renderer,scene,base){
     float sunlit=clamp(dot(reflectedLight.directDiffuse,vec3(.6)),0.,1.);
     outgoingLight*=mix(vec3(1.),vec3(.42,.56,.80),snowO);
     // Light that has wandered through the snow comes back out blue where it is thin or shaded.
-    outgoingLight+=vec3(.010,.030,.065)*(1.-sunlit)*(1.+2.*snowO);
+    outgoingLight+=uLit*vec3(.010,.030,.065)*(1.-sunlit)*(1.+2.*snowO);
     // Ice crystals: each tiny cell holds one mirror, and flashes when it happens to face halfway to the sun.
     if(${LITE?'length(vViewPosition)<14.&&sunlit>.1':'true'}){vec3 V=cameraPosition-vSnow;float q=length(V),lod=log2(max(q,.6)*1.15),fl=floor(lod);vec3 H=normalize(V/q+SUNWARD);float s=0.;
      for(int k=0;k<${LITE?1:2};k++){vec2 p=vSnow.xz*(${LITE?170:210}./exp2(fl+float(k))),i=floor(p);vec3 r=fract(sin(vec3(dot(i,vec2(127.1,311.7)),dot(i,vec2(269.5,183.3)),dot(i,vec2(419.2,371.9))))*43758.5);vec3 n=normalize(vec3((r.x-.5)*2.4,1.,(r.y-.5)*2.4));float d=length(fract(p)-.5);s+=pow(max(dot(n,H),0.),420.)*smoothstep(.5,.1,d)*(.4+r.z)*(k==0?${LITE?'1.':'1.-fract(lod)'}:fract(lod));}
      outgoingLight+=vec3(1.,.93,.84)*s*9.*sunlit*(1.-smoothstep(16.,42.,q));}
-    {vec4 s=uSun*vec4(vSnow,1.);vec2 q=s.xy*.5+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&s.z>-1.){float k=0.;float w=mix(.004,.011,clamp(s.z*.5+.5,0.,1.));for(int i=-${T_};i<=${T_};i++)for(int j=-${T_};j<=${T_};j++)k+=texture2D(uSilhouette,q+vec2(i,j)*w*${LITE?'1.1':'.6'}).r;outgoingLight*=mix(vec3(1.),uSunTint,k/${LITE?'9':'25'}.*smoothstep(.08,.4,sunlit));}}
+    {vec4 s=uSun*vec4(vSnow,1.);vec2 q=s.xy*.5+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&s.z>-1.){float k=0.;float w=mix(.004,.011,clamp(s.z*.5+.5,0.,1.));for(int i=-${T_};i<=${T_};i++)for(int j=-${T_};j<=${T_};j++)k+=texture2D(uSilhouette,q+vec2(i,j)*w*${LITE?'1.1':'.6'}).r;outgoingLight*=mix(vec3(1.),uSunTint,smoothstep(0.,.12,uLit.g)*k/${LITE?'9':'25'}.*smoothstep(.08,.4,sunlit));}}
     #include <opaque_fragment>`)
    shader.vertexShader=v;shader.fragmentShader=f.replace('SUNWARD',`vec3(${SUN_DIR.toArray().map(v=>v.toFixed(5))})`)
   }
@@ -143,8 +143,10 @@ export function snowfield(renderer,scene,base){
   const [hx,hz]=at(-.075,0),[ax,az]=at(.0,0),[bx,bz]=at(.065,0)
   press(hx,hz,ax,az,.043,.040,down,{edge:.016,rim:.026,pile:.5,cap:.028,tread:.007});press(ax,az,bx,bz,.041,.050,down,{edge:.016,rim:.026,pile:.5,cap:.028,tread:.007})
  }
+ // Falling snow slowly fills every hollow: a few rows at a time, all of them in about a second.
+ let row=0;function fill(dt,rate){if(!(rate>0))return;const n=LITE?12:16,k=Math.exp(-rate*dt*N/n);for(let j=0;j<n;j++){const r=((row+j)%N)*N;for(let i=r;i<r+N;i++){const v=depth[i];if(v!==0)depth[i]=Math.abs(v)<.0008?0:v*k}}dirtyLo=Math.min(dirtyLo,row);dirtyHi=Math.max(dirtyHi,Math.min(N-1,row+n-1));row=(row+n)%N}
  const read=(x,z)=>{const i=Math.round(x/CELL),j=Math.round(z/CELL);return Math.abs(i-ci)<N/2&&Math.abs(j-cj)<N/2?depth[mod(j,N)*N+mod(i,N)]:0}
- return {uniforms,press,boot,follow,flush,land,use,warm,carry,clear,read,patch,dress}
+ return {uniforms,fill,press,boot,follow,flush,land,use,warm,carry,clear,read,patch,dress}
 }
 
 // A tight sun-aligned silhouette of the explorer, projected on the snow as a soft moving shadow.

@@ -5,6 +5,9 @@ import {film as pictures} from './film.js'
 import {weather} from './weather.js'
 import {soundscape} from './audio.js'
 import {deep,heap,drifts,pockets} from './drifts.js'
+import {lantern} from './lantern.js'
+import {hours} from './hours.js'
+import {GLOBAL} from './look.js'
 import {selfies} from './selfie.js'
 import {snowfield,silhouette} from './snowfield.js'
 import {createRuns,powderSpray,RUNS,NEEDED} from './runs.js'
@@ -31,16 +34,12 @@ let seed=138
 const rand=()=> (seed=seed*16807%2147483647)/2147483647,{sin,cos,PI,abs,hypot,exp}=Math
 function mesh(g,m,x=0,y=0,z=0,parent=scene){let a=new T.Mesh(g,m);a.position.set(x,y,z);parent.add(a);a.castShadow=a.receiveShadow=true;return a}
 const mat=color=>new T.MeshStandardMaterial({color}),box=(x,y,z,w,h,d,m,p)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,p)
-const SUNNY=5.6,SKYLIGHT=1.0,BOUNCE=.86
-const sun=new T.DirectionalLight(0xffdcb4,SUNNY)
+const sun=new T.DirectionalLight(0xffdcb4,5.6) // hours.js decides colour and strength
 sun.position.copy(SUN_DIR).multiplyScalar(76);sun.castShadow=true;sun.shadow.mapSize.setScalar(LITE?1024:2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,far:155});sun.shadow.normalBias=.035
-const ambient=new T.HemisphereLight(0xb4d0ff,0xb4bfd2,SKYLIGHT);scene.add(sun,ambient)
+const ambient=new T.HemisphereLight(0xb4d0ff,0xb4bfd2,1);scene.add(sun,ambient)
 let sky=mesh(new T.SphereGeometry(700,48,32),skyMaterial());sky.renderOrder=1 // last, so clouds are only worked out where they show
 sky.castShadow=false
-{// Image based light from our own sky above bright snow, for believable cloth, hair and skin.
- const room=new T.Scene(),dome=new T.Mesh(sky.geometry,skyMaterial(false)),snowy=new T.Mesh(new T.CircleGeometry(300,48).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xb4c4da}));snowy.position.y=-2;room.add(dome,snowy)
- const pm=new T.PMREMGenerator(r);scene.environment=pm.fromScene(room,.02,.1,400).texture;scene.environmentIntensity=BOUNCE;pm.dispose()
-}
+const when=hours({renderer:r,scene,skyMaterial,dome:sky.geometry})
 function texture(n,draw){let c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
 T.Cache.enabled=true;const loader=new T.TextureLoader(),scans=[]
 function scan(name,repeat,color=false){
@@ -132,9 +131,9 @@ const valleyPosts=[[20.6,15.8],[4.2,-7.6],[-19.6,13.2],[21.4,2.4]]
 sign(scene,20.6,height(20.6,15.8),15.8,-.75,[['Forest Trail',1]])
 const valleySeats=valleyPosts.slice(1).map(([x,z],i)=>snag(scene,x,height(x,z),z,[2.7,3.2,3][i],i+1))
 trees=trees.filter(([x,z])=>valleyPosts.every(([a,b])=>hypot(a-x,b-z)>1.5));for(const [x,z] of valleyPosts)trees.push([x,z,0])
-let flakes=new T.BufferGeometry(),arr=Float32Array.from({length:4200},()=>rand()*32-16);flakes.setAttribute('position',new T.BufferAttribute(arr,3))
+let flakes=new T.BufferGeometry(),arr=Float32Array.from({length:LITE?6000:14100},()=>rand()*32-16);flakes.setAttribute('position',new T.BufferAttribute(arr,3))
 let flake=texture(32,c=>{let g=c.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,"white");g.addColorStop(1,"#ffffff00");c.fillStyle=g;c.fillRect(0,0,32,32)})
-let fall=new T.Points(flakes,new T.PointsMaterial({map:flake,depthWrite:false,size:.05,transparent:true,opacity:.78}));scene.add(fall)
+let fall=new T.Points(flakes,new T.PointsMaterial({map:flake,depthWrite:false,size:.06,transparent:true,opacity:.78}));scene.add(fall);const flakeWind=[.23,0];let blowing=0
 import {child} from './child.js'
 import {GAIT} from './explorer.js'
 import {fauna} from './fauna.js'
@@ -234,7 +233,14 @@ function* stage(to){
  }
 }
 // Indoors the sun is a narrow beam through the windows and the lamps and fire do the rest.
-const DAY=.84;film.exposure=DAY;let inside=false;function daylight(on){film.exposure=on?1.12:DAY;film.warm=on?.25:0;const c=sun.shadow.camera,k=on?7:50;Object.assign(c,{left:-k,right:k,top:k,bottom:-k});c.updateProjectionMatrix();sun.shadow.normalBias=on?.012:.035;sky.visible=fall.visible=field.patch.visible=!on;sun.intensity=on?5:SUNNY;ambient.intensity=on?1.05:SKYLIGHT;scene.environmentIntensity=on?.30:BOUNCE;r.shadowMap.autoUpdate=on;r.shadowMap.needsUpdate=true;contact.material.opacity=.64;if(on){sun.position.set(2200-7,9.5,14);sun.target.position.set(2200,.4,1);sun.target.updateMatrixWorld()}}
+let inside=false;function relight(on=inside){
+ // Outside, the hour and the weather decide; in the chalet it is the fire, the lamps and whatever comes through the windows.
+ const n=when.now,l=when.sun,g=GLOBAL.uLit.value;if(on){film.exposure=1.12+.25*n.night;film.warm=.25;sun.color.setRGB(...l.color);sun.intensity=5*l.power/5.6;ambient.color.setRGB(.456,.631,1);ambient.groundColor.setRGB(.456,.521,.645);ambient.intensity=1.05-.62*n.night;scene.environmentIntensity=.30+.25*n.night}
+ else{film.exposure=n.exposure;film.warm=0;sun.color.setRGB(...l.color);sun.intensity=l.power;ambient.color.setRGB(...n.up);ambient.groundColor.setRGB(...n.down);ambient.intensity=when.fill;scene.environmentIntensity=n.bounce}
+ film.sunny=(1-n.night)*(1-n.cloud);film.night=n.night;const k=v=>Math.pow(v,.62);for(const m of dusted)m.color.setRGB(k(g.x),k(g.y),k(g.z));for(const m of panes)m.color.copy(m.userData.day??=m.color.clone()).multiply(tintOf.setRGB(g.x,g.y,g.z));GLOBAL.uLampB.value.set(-10,1.75,-11,on?0:5.5*n.night+1.6*n.sunset)
+}
+const dusted=[],panes=[],tintOf=new T.Color()
+function daylight(on){const c=sun.shadow.camera,k=on?7:50;Object.assign(c,{left:-k,right:k,top:k,bottom:-k});c.updateProjectionMatrix();sun.shadow.normalBias=on?.012:.035;sky.visible=fall.visible=field.patch.visible=!on;relight(on);r.shadowMap.autoUpdate=on;r.shadowMap.needsUpdate=true;contact.material.opacity=.64;if(on){sun.position.set(2200-7,9.5,14);sun.target.position.set(2200,.4,1);sun.target.updateMatrixWorld()}}
 function lighting(){const on=indoors();if(on===inside)return;inside=on;daylight(on);if(on){const p=pose.state.model==='rigged'&&pose.rigged().pack,room=den();if(p){p.wear(false);p.prop.position.set(...room.peg);p.prop.rotation.set(0,PI,0)}room.reset()}else{const p=pose.state.model==='rigged'&&pose.rigged().pack;p?.wear(true)}}
 // A look through the doorway: the other area, lit its own way, without the child in it. It is drawn on the
 // screen just before the ordinary picture and copied, so it needs no shaders beyond those in use.
@@ -277,7 +283,7 @@ const shiftFrom=[0,0]
 // Go to the top of a hill, if it has been opened.
 function visit(i){if(ride||i===5&&!runs.unlocked(5))return;if(!runs.unlocked(i)){const left=NEEDED-runs.rides()[i-1];toast(left>0&&runs.unlocked(i-1)?`${RUNS[i].name} opens after ${left} more ride${left===1?'':'s'} down ${RUNS[i-1].name}`:`Open ${RUNS[i-1].name} first`);return}choice=i;reset(true);show()}
 btn.onclick=()=>{if(ride)return;if(atTop())board();else visit(choice);btn.blur()}
-onkeydown=e=>{if(album.open){if(e.code==='Escape'||e.code==='KeyV')album.show(false);return}if(e.code==='KeyV'&&!ride&&!e.repeat){keys={};album.show(true);return}if(e.code==='KeyP'&&!e.repeat)looking=!looking;if(e.code==='KeyT'&&!e.repeat)takeSelfie();if(e.code==='Escape')selfie.stop();if(selfie.on&&!e.repeat){if(e.code==='KeyQ'){selfie.next();return}if(e.code==='KeyF')selfie.stop()}if(e.code==='KeyM'&&!e.repeat)mute();if(e.code==='Digit4'&&!e.repeat)toForest();if(e.code==='Digit5'&&!e.repeat)toCabin();if(e.code==='Digit6'&&!e.repeat)visit(5);keys[e.code]=true;if(e.code==='KeyR')reset();const n=/^(Digit|Numpad)([123])$/.exec(e.code);if(n&&!e.repeat)visit(n[2]-1);if(!e.repeat){if(e.code==='KeyG')snowy('angel');if(e.code==='KeyQ')snowy('ballKey');if(e.code==='KeyC')snowy('rollKey')}if((e.code==='Space'||e.code==='KeyE')&&!e.repeat)primary()}
+onkeydown=e=>{if(album.open){if(e.code==='Escape'||e.code==='KeyV')album.show(false);return}if(e.code==='KeyV'&&!ride&&!e.repeat){keys={};album.show(true);return}if(e.code==='KeyP'&&!e.repeat)looking=!looking;if(e.code==='KeyT'&&!e.repeat)takeSelfie();if(e.code==='Escape')selfie.stop();if(selfie.on&&!e.repeat){if(e.code==='KeyQ'){selfie.next();return}if(e.code==='KeyF')selfie.stop()}if(e.code==='KeyM'&&!e.repeat)mute();if(e.code==='KeyN'&&!e.repeat)later();if(e.code==='KeyB'&&!e.repeat)change();if(e.code==='Digit4'&&!e.repeat)toForest();if(e.code==='Digit5'&&!e.repeat)toCabin();if(e.code==='Digit6'&&!e.repeat)visit(5);keys[e.code]=true;if(e.code==='KeyR')reset();const n=/^(Digit|Numpad)([123])$/.exec(e.code);if(n&&!e.repeat)visit(n[2]-1);if(!e.repeat){if(e.code==='KeyG')snowy('angel');if(e.code==='KeyQ')snowy('ballKey');if(e.code==='KeyC')snowy('rollKey')}if((e.code==='Space'||e.code==='KeyE')&&!e.repeat)primary()}
 // One button does whatever makes sense here: ride, build or decorate.
 const snowy=k=>{if(!indoors())play[k]()}
 function takeSelfie(){
@@ -353,11 +359,19 @@ function show(){RUNS.forEach((run,i)=>{const b=places[i],open=runs.unlocked(i);b
 {const b=document.createElement('button');b.innerHTML='<i>4</i>Forest trail<em>walk</em>';b.dataset.open=true;b.onclick=()=>{toForest();b.blur();document.documentElement.classList.remove('open')};menu.append(b)}
 {const b=document.createElement('button');b.innerHTML='<i>5</i>Cosy cabin<em>warm</em>';b.dataset.open=true;b.onclick=()=>{toCabin();b.blur();document.documentElement.classList.remove('open')};menu.append(b)}
 menu.append(places[5])
-const hush=document.createElement('button');hush.dataset.open=true;const mute=(flip=true)=>{const on=flip?sound.toggle():sound.on;hush.innerHTML=`<i>${touch?(on?'🔊':'🔇'):'M'}</i>Sound<em>${on?'on':'off'}</em>`;hush.setAttribute('aria-pressed',String(false));hush.setAttribute('aria-label','Sound '+(on?'on':'off'))};hush.onclick=()=>{mute();hush.blur()};mute(false);menu.insertBefore(hush,places[5])
+// Sound, time of day and weather share one small row.
+const dials=document.createElement('div');dials.id='dials';menu.insertBefore(dials,places[5])
+const dial=['M','N','B'].map((k,i)=>{const b=document.createElement('button');b.onclick=()=>{[mute,later,change][i]();b.blur()};dials.append(b);return b})
+const show3=()=>{const [a,b,c,d]=when.label;[[sound.on?'🔊':'🔇','Sound '+(sound.on?'on':'off'),'M'],[a,'Time of day: '+b,'N'],[c,'Weather: '+d,'B']].forEach(([icon,name,key],i)=>{dial[i].textContent=icon;dial[i].title=name+(touch?'':' ('+key+')');dial[i].setAttribute('aria-label',name)})}
+function mute(){sound.toggle();show3()}
+function later(){when.nextTime();show3();toast(when.label[0]+' '+({day:'Good morning!',sunset:'The sun is going down',night:'Night falls. Look up!'})[when.time])}
+function change(){when.nextWeather();show3();toast(when.label[2]+' '+when.label[3])}
+show3()
 function toast(text,hold=4.2){note.textContent=text;note.className='on';clearTimeout(noteTimer);noteTimer=setTimeout(()=>note.className='',hold*1000)}
 const contact=mesh(new T.PlaneGeometry(1.15,.86).rotateX(-PI/2),new T.MeshBasicMaterial({map:flake,color:0x15273a,transparent:true,opacity:.64,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
 contact.castShadow=false
 const aim=[0,0];let shift=null,shiftX=0,shiftZ=0;let peek=0,zoom=1,jolt=0,lean=0,spin=0,eye=0,sway=0,hipHeight=0,running=false,lastClimb=0
+scene.traverse(o=>{if(o.isPoints&&o.material.isPointsMaterial)dusted.push(o.material);if(o.material?.name==='pane'&&!panes.includes(o.material))panes.push(o.material)});relight(false)
 reset()
 let last=performance.now()
 const up=new T.Vector3(0,1,0)
@@ -418,10 +432,10 @@ let callIn=4;const mood=new WeakMap(),beat=new WeakMap();function voices(dt){
  const from=(u,v)=>{const dx=u-cam.position.x,dz=v-cam.position.z,d=hypot(dx,dz)||1;return [d,(dx*cos(yaw)-dz*sin(yaw))/d]}
  for(const b of [...wild.beasts,...wild.rabbits]){const d=b.data;if(!b.wrap.visible)continue;const before=mood.get(d);if(before!==d.state){mood.set(d,d.state);if(d.state==='flee'&&before&&(d.calledAt??-99)<last/1000-7){d.calledAt=last/1000;const [r,s]=from(d.x,d.z);sound.call(d.kind||'rabbit',r,s,true)}}
   if(d.kind&&d.kind!=='squirrel'&&d.kind!=='fox'&&d.speed>1.8){const n=(beat.get(d)||0)+dt*(1.6+d.speed*.35);beat.set(d,n%1);if(n>=1){const [r,s]=from(d.x,d.z);sound.hooves(r,s,d.kind==='deer'?.7:1)}}}
- if((callIn-=dt)<0){callIn=4+Math.random()*7;const near=[...wild.subjects(),...flight.subjects()].map(b=>[b.key,...from(b.x,b.z)]).filter(b=>b[1]<60&&b[0]!=='rabbit'&&b[0]!=='hare');if(near.length){const [k,r,s]=near[Math.floor(Math.random()*near.length)];sound.call(k,r,s)}}
+ if((callIn-=dt)<0){callIn=4+Math.random()*7;const near=[...wild.subjects(),...flight.subjects()].map(b=>[b.key,...from(b.x,b.z)]).filter(b=>b[1]<60&&b[0]!=='rabbit'&&b[0]!=='hare');for(let i=near.length;i--;)if(when.now.night>.5&&/cardinal|chickadee|jay|bunting|squirrel/.test(near[i][0]))near.splice(i,1);if(near.length){const [k,r,s]=near[Math.floor(Math.random()*near.length)];sound.call(k,r,s)}}
 }
 // Who else is in the selfie: the nearest animal, bird or snowman the camera can see behind the child.
-const spot3=new T.Vector3(),me0=()=>selfie.on&&selfie.amount>.4;function company(){
+const lamp=lantern(scene),palmAt=new T.Vector3(),spot3=new T.Vector3(),me0=()=>selfie.on&&selfie.amount>.4;function company(){
  let best=null,near=45;const men=play.men.filter(m=>m.area===runs.current&&m.balls.length>1).map(m=>({name:'a snowman',key:null,x:m.x,z:m.z,y:height(m.x,m.z)+.7}))
  for(const b of [...(indoors()?[]:[...wild.subjects(),...flight.subjects()]),...men]){const d=hypot(b.x-cam.position.x,b.z-cam.position.z);if(d>(b.small?14:near)||d>=near||d<1.6)continue;spot3.set(b.x,b.y,b.z).project(cam);if(spot3.z<1&&abs(spot3.x)<.9&&abs(spot3.y)<.85&&!hidden(b,d)){near=d;best=b}}
  return {name:best?'Selfie with '+best.name.toLowerCase():'Selfie',key:best?.key||null,animal:best?.key?best.name:null,pose:selfie.pose}
@@ -553,9 +567,11 @@ cam.updateMatrixWorld();sightline.value.set(x,floor+.75,z).applyMatrix4(cam.matr
 reflection.visible=!runs.current&&(!LITE||pond(x,z)<2.4)
 if(!indoors()&&!between)scene.fog.density=ride?runs.run.fog:mist(runs.current,x,z,runs.run.fog)
 sky.position.copy(cam.position);runs.shadows(x,z,r)
-if(!fall.userData.previous)fall.userData.previous=cam.position.clone();const delta=fall.userData.previous.sub(cam.position);fall.position.copy(cam.position);for(let i=1;i<arr.length;i+=3){for(let j=-1;j<=1;j++)arr[i+j]=T.MathUtils.euclideanModulo(arr[i+j]+delta.getComponent(j+1)+16,32)-16;arr[i]-=dt*(.65+i%7*.13);if(arr[i]<-16)arr[i]+=32;arr[i-1]+=dt*sin(t*.001+i)*.23}fall.userData.previous.copy(cam.position);flakes.attributes.position.needsUpdate=true
-turn++;if(!indoors()){field.flush();if(!LITE||turn%2||turn<4)shade(shadeAt.set(x,floor+.55,z))}skyTime.value=t*.001;if(!skipBreath){const g=pose.state.model==='rigged'&&pose.rigged(),b=g?.rig?.bones?.head;if(b)b.getWorldPosition(mouth);air.update(dt,t,{valley:!runs.current,head:b&&peek<.3&&!selfie.on?mouth:null,forward:shadeAt.set(-sin(g?.angle||0),0,-cos(g?.angle||0)),effort:hypot(vx,vz)>2.4,cold:!indoors(),scale:r.domElement.height/2/Math.tan(cam.fov*PI/360)})}
-sound.update(dt,{speed:hypot(vx,vz),ride,air:sled.air,ice,indoors:indoors(),carve:lean});if(!indoors()&&!between)voices(dt);quietly(dt)
+if(!fall.userData.previous)fall.userData.previous=cam.position.clone();const delta=fall.userData.previous.sub(cam.position);fall.position.copy(cam.position);const sky2=when.now;blowing=1+.5*sin(t*.0007)+.3*sin(t*.0023);const falling=Math.floor(arr.length/3*sky2.flakes*(LITE?1:1))*3;flakes.setDrawRange(0,falling/3);for(let i=1;i<falling;i+=3){for(let j=-1;j<=1;j++)arr[i+j]=T.MathUtils.euclideanModulo(arr[i+j]+delta.getComponent(j+1)+16,32)-16;arr[i]-=dt*(.65+i%7*.13)*sky2.fall;if(arr[i]<-16)arr[i]+=32;arr[i-1]+=dt*(sin(t*.001+i)*.23+sky2.wind*blowing);arr[i+1]+=dt*sky2.wind*.4*blowing}fall.userData.previous.copy(cam.position);flakes.attributes.position.needsUpdate=true
+turn++;if(!indoors()){field.flush();if(!LITE||turn%2||turn<4)shade(shadeAt.set(x,floor+.55,z))}if(when.update(dt))relight()
+if(!indoors()){field.fill(dt,when.now.fill);const g=pose.state.model==='rigged'&&pose.rigged(),hand=g&&!ride&&!stuck&&!selfie.on&&!doing.act&&play.mode!=='roll'&&play.mode!=='carry'&&own?.act==null&&peek<.4;lamp.update(dt,t,{want:when.now.night>.45||when.now.thick>8&&when.now.night>.1,palm:hand?g.act.palm('L',palmAt):null,x,y:floor,z,yaw:g?.angle||0})}else lamp.update(dt,t,{want:false,palm:null})
+skyTime.value=t*.001;if(!skipBreath){const g=pose.state.model==='rigged'&&pose.rigged(),b=g?.rig?.bones?.head;if(b)b.getWorldPosition(mouth);air.update(dt,t,{valley:!runs.current,head:b&&peek<.3&&!selfie.on?mouth:null,forward:shadeAt.set(-sin(g?.angle||0),0,-cos(g?.angle||0)),effort:hypot(vx,vz)>2.4,cold:!indoors(),scale:r.domElement.height/2/Math.tan(cam.fov*PI/360)})}
+sound.update(dt,{speed:hypot(vx,vz),ride,air:sled.air,ice,indoors:indoors(),carve:lean,blow:when.now.wind});if(!indoors()&&!between)voices(dt);quietly(dt)
 if(between<2){r.info.reset();film.render(scene,cam,{focus:me>.05?cam.position.distanceTo(mouth)-.06:framed?.far||14,blur:me>.05?me*.62:clamp(peek*1.3-.3,0,1)*(framed?1:.5),time:t*.001,indoors:indoors()})}if(album.pending)album.pending();requestAnimationFrame(frame)
 }
 show()
@@ -621,5 +637,5 @@ if(tour)started.then(()=>{
 })
 
 // Read-only hooks for the automated checks, plus direct placement when ?debug is present.
-window.frostpine={selfie,takeSelfie,drifts,deep,film,sound,tube,camera:cam,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
+window.frostpine={when,lamp,relight,selfie,takeSelfie,drifts,deep,film,sound,tube,camera:cam,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
  ...(new URLSearchParams(location.search).has('debug')?{place(nx,nz,ny=0,np=-.18){reset();x=nx;z=nz;yaw=ny;pitch=np;eye=height(x,z)+1.19},stand(nx,nz,ny=yaw){x=nx;z=nz;yaw=ny;vx=vz=0},look(ny,np=pitch){yaw=ny;pitch=np},cam,zoom(v){zoom=v}}:{})}

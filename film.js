@@ -63,7 +63,7 @@ export function film(renderer){
  function fit(){renderer.getDrawingBufferSize(size);if(size.x===w&&size.y===h)return;w=size.x;h=size.y;main.setSize(w,h);proof.setSize(w,h);const half=n=>[Math.max(2,Math.ceil(w/n)),Math.max(2,Math.ceil(h/n))]
   down.forEach((t,i)=>t.setSize(...half(2<<i)));glow.forEach((t,i)=>t.setSize(...half(2<<i)));ao.setSize(...half(2));shafts.setSize(...half(4))}
  function draw(material,to){tri.material=material;material.uniforms.uSize.value.set(to?to.width:w,to?to.height:h);renderer.setRenderTarget(to);renderer.render(stage,flat)}
- const api={level:LITE?1:2,exposure:1,warm:0,
+ const api={level:LITE?1:2,exposure:1,warm:0,sunny:1,night:0,
   render(scene,cam,{focus=10,blur=0,time=0,indoors=false}={}){
    fit();const auto=renderer.autoClear;renderer.setRenderTarget(main);renderer.render(scene,cam)
    const p=cam.projectionMatrix.elements;shared.uClip.value.set(cam.near,cam.far);shared.uLens.value.set(1/p[0],1/p[5]);const u=print.uniforms
@@ -72,8 +72,8 @@ export function film(renderer){
    u.uGlow.value=from
    const shade=api.level>1;if(shade)draw(corners,ao);u.uShade.value=shade?1:0;u.uAoSize.value.set(ao.width,ao.height)
    // Shafts fade as the sun leaves the picture.
-   let shaft=0;if(api.level>0&&!indoors){cam.getWorldDirection(look);const facing=look.dot(SUN_DIR);if(facing>.15){sun.copy(SUN_DIR).multiplyScalar(500).add(cam.position).project(cam);const out=Math.max(Math.abs(sun.x),Math.abs(sun.y));shaft=.34*T.MathUtils.smoothstep(facing,.15,.7)*(1-T.MathUtils.smoothstep(out,1,2.1));if(shaft>.004){rays.uniforms.uSun.value.set(sun.x*.5+.5,sun.y*.5+.5);rays.uniforms.uFrom.value=down[0].texture;draw(rays,shafts)}else shaft=0}}
-   u.uShaft.value=shaft;u.uExposure.value=api.exposure;u.uBlur.value=blur;u.uFocus.value=focus;u.uTime.value=time;u.uWarm.value=api.warm
+   let shaft=0;if(api.level>0&&!indoors&&api.sunny>.05){cam.getWorldDirection(look);const facing=look.dot(SUN_DIR);if(facing>.15){sun.copy(SUN_DIR).multiplyScalar(500).add(cam.position).project(cam);const out=Math.max(Math.abs(sun.x),Math.abs(sun.y));shaft=.34*api.sunny*T.MathUtils.smoothstep(facing,.15,.7)*(1-T.MathUtils.smoothstep(out,1,2.1));if(shaft>.004){rays.uniforms.uSun.value.set(sun.x*.5+.5,sun.y*.5+.5);rays.uniforms.uFrom.value=down[0].texture;draw(rays,shafts)}else shaft=0}}
+   u.uShaft.value=shaft;u.uExposure.value=api.exposure;u.uBloom.value=.055+.05*api.night;u.uBlur.value=blur;u.uFocus.value=focus;u.uTime.value=time;u.uWarm.value=api.warm
    draw(print,proof);smooth.uniforms.uTime.value=time;draw(smooth,null);renderer.autoClear=auto
   }}
  return api

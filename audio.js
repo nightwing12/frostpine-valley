@@ -62,12 +62,12 @@ export function soundscape(){
   hooves(distance,side,heavy){const v=1/(1+distance/7);if(ctx&&v>.08)play(pick(creak),.20*v*heavy,R(.7,.9),side*.8,700)},
   toggle(){on=!on;try{localStorage.setItem(KEY,on?'on':'off')}catch{}wake();return on},
   get on(){return on},
-  update(dt,{speed,ride,air,ice,indoors,carve}){
+  update(dt,{speed,ride,air,ice,indoors,carve,blow=0}){
    if(!ctx||!beds)return;const now=ctx.currentTime,to=(p,v,k=.15)=>p.setTargetAtTime(v,now,k)
    // A breath of wind now and then, with real quiet in between.
    if((gustIn-=dt)<0){gustTo=random()<.45?0:R(.25,1);gustIn=R(4,10)}gust+=(gustTo-gust)*min(1,dt*.35)
    const fast=ride?min(1,speed/24):0
-   to(beds.wind.g,(.05+.20*gust)*(indoors?.15:1));beds.wind.to(150+170*gust,.8)
+   const w=Math.min(1,gust+blow*.3);to(beds.wind.g,(.05+.20*w+.10*blow*(.6+.4*gust))*(indoors?.22:1));beds.wind.to(150+170*w+60*blow,.8)
    to(beds.rush.g,fast**1.5*.55);beds.rush.to(200+420*fast,.3);to(beds.slide.g,ride&&!air?.05+.13*fast+.12*abs(carve||0)*min(1,speed/9):ice&&speed>.4?.03*min(1,speed/3):0,.07);beds.slide.to(350+450*fast,.3);to(beds.fire.g,indoors?.30:0,.5)
    if(indoors&&(crackleIn-=dt)<0){crackleIn=random()<.3?R(.04,.12):R(.25,1.5);play(pick(pops),.02+.13*random()**2,R(.6,1.5),R(-.2,.2),2600)}
   }}

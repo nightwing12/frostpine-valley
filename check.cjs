@@ -204,12 +204,21 @@ const parts={
   const wipe=page.locator('#prints button',{hasText:/Delete|Really/}).first();await wipe.click();assert.equal(await page.locator('#prints img').count(),2,'deleting asks first');await wipe.click();await page.waitForFunction(()=>document.querySelectorAll('#prints img').length===1,null,{polling:60})
   return Math.round(first.size/1024)+' KB photo of '+first.name
  },
+ // Day, sunset and night follow each other, a lantern is lit after dark, the choice is remembered, and falling snow fills tracks.
+ async sky(page){
+  const r=await page.evaluate(()=>{const g=frostpine,out={seen:[]},run=n=>{for(let i=0;i<n;i++){now-=50-1000/30;step()}};quiet();run(5);const light=()=>{let l=0;g.scene.traverse(o=>{if(o.isDirectionalLight)l=o.intensity});return l};out.day=light();
+   for(let i=0;i<3;i++){onkeydown({code:'KeyN'});run(260);out.seen.push([g.when.time,+light().toFixed(2),+g.lamp.level.toFixed(2)])}
+   const k=g.keys();k.KeyW=1;run(60);k.KeyW=0;run(20);const deepest=()=>{const s=g.get();let m=0;for(let a=-1;a<1;a+=.05)for(let b=-.5;b<3;b+=.05)m=Math.min(m,g.field.read(s.x+a,s.z+b));return m};out.fresh=deepest();run(120);out.still=deepest();
+   onkeydown({code:'KeyB'});onkeydown({code:'KeyB'});out.weather=g.when.weather;run(1500);out.filled=deepest();out.kept=JSON.parse(localStorage.getItem('frostpine-sky'));return out})
+  assert.deepEqual(r.seen.map(s=>s[0]),['sunset','night','day']);assert.ok(r.seen[1][1]<r.day*.3&&Math.abs(r.seen[2][1]-r.day)<.1,JSON.stringify(r));assert.ok(r.seen[0][2]<.1&&r.seen[1][2]>.9&&r.seen[2][2]<.1,'lantern only at night '+JSON.stringify(r))
+  assert.ok(r.fresh<-.02&&Math.abs(r.still-r.fresh)<.002,'tracks stay in clear weather '+JSON.stringify(r));assert.ok(r.weather==='flurries'&&r.filled>r.fresh*.75,'and fill in a snowstorm '+JSON.stringify(r));assert.equal(r.kept.weather,'flurries')
+ },
  // A selfie: the child turns to the lens, strikes every pose, is photographed by name with whoever is behind, and walks off again.
  async selfie(page){
   const r=await page.evaluate(()=>{const g=frostpine,out={poses:[]},run=n=>{for(let i=0;i<n;i++){now-=50-1000/30;step()}};quiet();g.arrive({to:0,arrive:[2,16,2.9],say:''});g.play.build(2.6,20.5,0);run(5);onkeydown({code:'KeyT'});run(60)
    const facing=()=>{const h=g.rig().rig.bones.head,q=h.getWorldQuaternion(g.camera.quaternion.clone()),f=g.camera.position.clone().set(0,0,1).applyQuaternion(q),t=g.camera.position.clone().sub(h.getWorldPosition(g.camera.position.clone())).normalize();return f.dot(t)}
-   out.on=g.selfie.on&&g.selfie.ready;out.facing=facing();out.far=g.camera.position.distanceTo(g.rig().rig.bones.head.getWorldPosition(g.camera.position.clone()));for(let i=0;i<4;i++){out.poses.push(g.selfie.pose);onkeydown({code:'KeyQ'});run(30)}out.ball=g.play.mode;out.who=g.album.subject?.name;return out})
-  assert.ok(r.on&&r.facing>.93&&r.far>.8&&r.far<1.6,JSON.stringify(r));assert.equal(new Set(r.poses).size,4);assert.equal(r.ball,'none','Q changes the pose, not the snowball');assert.equal(r.who,'Selfie with a snowman')
+   out.on=g.selfie.on&&g.selfie.ready;out.facing=facing();out.far=g.camera.position.distanceTo(g.rig().rig.bones.head.getWorldPosition(g.camera.position.clone()));for(let i=0;i<5;i++){out.poses.push(g.selfie.pose);onkeydown({code:'KeyQ'});run(30)}out.ball=g.play.mode;out.who=g.album.subject?.name;return out})
+  assert.ok(r.on&&r.facing>.93&&r.far>.8&&r.far<1.6,JSON.stringify(r));assert.equal(new Set(r.poses).size,5);assert.equal(r.ball,'none','Q changes the pose, not the snowball');assert.equal(r.who,'Selfie with a snowman')
   await page.evaluate(()=>{const p=frostpine.selfie;onkeydown({code:'Space',preventDefault(){}});step()});await page.waitForFunction(()=>frostpine.album.list.length===1,null,{polling:60});assert.equal(await page.evaluate(()=>frostpine.album.list[0].name),'Selfie with a snowman')
   const off=await page.evaluate(()=>{const g=frostpine,k=g.keys(),a=g.get();k.KeyW=1;for(let i=0;i<40;i++)step();k.KeyW=0;const b=g.get();onkeydown({code:'KeyT'});step();const again=g.selfie.on;g.visit(0);step();return {moved:Math.hypot(b.x-a.x,b.z-a.z),again,on:g.selfie.on}})
   assert.ok(off.moved>.5&&off.again&&!off.on,'walking off or going somewhere ends it '+JSON.stringify(off))

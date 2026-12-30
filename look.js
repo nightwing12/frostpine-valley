@@ -3,12 +3,20 @@
 import * as T from 'three'
 export const SUN_DIR=new T.Vector3(-.62,.47,-.70).normalize()
 const S=`vec3(${SUN_DIR.toArray().map(v=>v.toFixed(5))})`
+// Values every material can read, whatever it is made of: haze and glow of the air, how light it is for things that
+// are only pictures, and two warm lamps (the lantern, the chalet's windows). hours.js moves them.
+export const GLOBAL={uHaze:{value:new T.Vector3(.397,.578,.838)},uAirGlow:{value:new T.Vector3(1,.66,.34)},uLit:{value:new T.Vector3(1,1,1)},uThick:{value:1},uMood:{value:new T.Vector3()},uLampA:{value:new T.Vector4()},uLampB:{value:new T.Vector4()}}
+{const own=Symbol('compile'),wrap=Symbol('wrapped');Object.defineProperty(T.Material.prototype,'onBeforeCompile',{configurable:true,set(f){this[own]=f;this[wrap]=(s,r)=>{Object.assign(s.uniforms,GLOBAL);f.call(this,s,r)}},get(){return this[wrap]??=s=>{Object.assign(s.uniforms,GLOBAL)}}});T.Material.prototype.customProgramCacheKey=function(){return String(this[own]||'')}}
+T.ShaderChunk.common+='\nuniform vec3 uHaze,uAirGlow,uLit;uniform vec4 uLampA,uLampB;uniform float uThick;\n'
+T.ShaderChunk.lights_fragment_end+=`
+ {vec4 lamp=uLampA;for(int i=0;i<2;i++){if(lamp.w>.001){vec3 q=(viewMatrix*vec4(lamp.xyz,1.)).xyz+vViewPosition;float d=length(q),reach=i==0?9.:17.,k=clamp(1.-pow(d/reach,4.),0.,1.);
+  reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.50,.17)*lamp.w*k*k*(max(dot(normal,q/max(d,.01)),0.)*.8+.2)/(d*d+(i==0?.5:3.));}lamp=uLampB;}}
+`
 // Haze: thicker with distance, blue away from the sun and golden towards it. Every material picks this up.
 T.ShaderChunk.fog_pars_vertex='#ifdef USE_FOG\nvarying float vFogDepth;varying vec3 vFogDir;\n#endif'
 T.ShaderChunk.fog_vertex='#ifdef USE_FOG\nvFogDepth=-mvPosition.z;vFogDir=transpose(mat3(viewMatrix))*mvPosition.xyz;\n#endif'
 T.ShaderChunk.fog_pars_fragment=T.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;','varying float vFogDepth;varying vec3 vFogDir;')
 // It is mixed in before the film curve, so that it is light among light.
-const HAZE='vec3('+new T.Color(0xa9c8ec).toArray().map(v=>v.toFixed(5))+')'
 // Narkowicz's fit of the ACES curve, on slightly desaturated light so that bright colours roll off to white, then the
 // grade. Computers do this once for the whole picture (film.js); phones do it as each surface is drawn.
 export const FILM=`vec3 develop(vec3 x){x=mat3(.86,.06,.04,.10,.90,.08,.04,.04,.88)*max(x,0.);vec3 c=clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);
@@ -19,12 +27,12 @@ T.ShaderChunk.fog_fragment=''
 T.ShaderChunk.tonemapping_fragment=`#ifdef USE_FOG
  {float fd=length(vFogDir);
  #ifdef FOG_EXP2
- float fogFactor=1.-exp(-fogDensity*fogDensity*fd*fd);
+ float thick=fogDensity*uThick;float fogFactor=1.-exp(-thick*thick*fd*fd);
  #else
  float fogFactor=smoothstep(fogNear,fogFar,fd);
  #endif
  float toSun=max(dot(vFogDir/max(fd,1e-4),${S}),0.);
- vec3 haze=${HAZE}*mix(vec3(.86,.96,1.08),vec3(1.35,1.16,.98),toSun*toSun)+vec3(1.,.66,.34)*(.38*pow(toSun,8.)+.35*pow(toSun,40.));
+ vec3 haze=uHaze*mix(vec3(.86,.96,1.08),vec3(1.35,1.16,.98),toSun*toSun)+uAirGlow*(.38*pow(toSun,8.)+.35*pow(toSun,40.));
  gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,fogFactor);}
 #endif
 `+DEVELOP
@@ -35,24 +43,39 @@ export const NOISE=`
  float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<OCT;i++){s+=a*n2(p);p=mat2(1.62,1.18,-1.18,1.62)*p+7.3;a*=.5;}return s;}`
 const octaves=n=>NOISE.replace('OCT',String(n))
 export const skyTime={value:0}
-export function skyMaterial(disk=true){return new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{uTime:skyTime,uDisk:{value:disk?1:0}},
+export function skyMaterial(disk=true){return new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{uTime:skyTime,uDisk:{value:disk?1:0},uMood:GLOBAL.uMood},
  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec3 v;uniform float uTime,uDisk;${octaves(LITE?3:5)}
+ fragmentShader:`varying vec3 v;uniform float uTime,uDisk;uniform vec3 uMood;${octaves(LITE?3:5)}
+ float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
  void main(){vec3 d=normalize(v),s=${S};float a=max(dot(d,s),0.),h=max(d.y,0.);
   // Deep blue overhead, pale and warm near the ground.
   vec3 c=mix(vec3(.58,.78,1.02),vec3(.085,.27,.74),1.-exp(-h*3.6));c=mix(c,vec3(.040,.135,.48),smoothstep(.25,1.,h));
   c=mix(c,vec3(1.05,.86,.66),exp(-h*9.)*(.10+.62*pow(a,3.)));
   c+=vec3(1.,.70,.40)*(.32*pow(a,7.)+.75*pow(a,60.));
+  float dusk=uMood.x,night=uMood.y,grey=uMood.z;
+  if(dusk>.001){float west=.5+.5*dot(normalize(d.xz+1e-4),normalize(s.xz));vec3 e=mix(vec3(.74,.36,.42),vec3(.13,.15,.40),1.-exp(-h*3.));e=mix(e,vec3(.045,.065,.22),smoothstep(.3,1.,h));
+   e=mix(e,mix(vec3(.62,.34,.46),vec3(1.75,.66,.20),west*west),exp(-h*(6.5-2.5*west))*(.45+.55*west));e+=vec3(1.5,.50,.12)*(.35*pow(a,5.)+.8*pow(a,40.));c=mix(c,e,dusk);}
+  if(night>.001){vec3 e=mix(vec3(.020,.038,.085),vec3(.0035,.0075,.024),1.-exp(-h*3.2));e+=vec3(.05,.075,.13)*pow(a,14.);
+   if(d.y>0.){
+    // Stars of many sizes, a few of them twinkling.
+    for(int i=0;i<2;i++){vec3 q=d*(i==0?95.:210.),id=floor(q);float r=h3(id+float(i)*7.);if(r>(i==0?.988:.982)){vec3 o=fract(q)-.5-(vec3(h3(id+3.),h3(id+5.),h3(id+9.))-.5)*.5;float tw=.72+.28*sin(uTime*(2.+5.*h3(id+2.))+r*900.);e+=mix(vec3(.70,.82,1.),vec3(1.,.86,.70),h3(id+4.))*smoothstep(.20,.0,length(o))*tw*(i==0?1.5:.55)*uDisk*smoothstep(.0,.12,d.y)*(1.-grey);}}
+    // Northern lights: hanging curtains that fold and drift.
+    vec2 p=d.xz/(d.y+.30);float tt=uTime*.020;float north=smoothstep(-.7,.35,dot(normalize(d.xz),normalize(vec2(.25,-1.))));vec3 glow=vec3(0.);
+    for(int i=0;i<${LITE?2:3};i++){float k=float(i);float fold=n2(p*vec2(1.1,.7)+vec2(tt+k*3.1,k*5.))+.45*n2(p*2.6+vec2(-tt*1.6,k*9.));float line=abs(fold-.66-.07*k);float rays=.55+.45*n2(vec2(p.x*9.+p.y*4.+k*4.,uTime*.12));float sheet=exp(-line*(15.+5.*k))*rays;glow+=mix(vec3(.10,.95,.42),vec3(.46,.20,.85),smoothstep(.22,.75,h+.12*k))*sheet*(.50-.12*k);}
+    e+=glow*north*smoothstep(.06,.24,d.y)*(1.-smoothstep(.70,1.,d.y))*(1.-grey)*.62;
+    // The moon, with its seas.
+    float m=acos(clamp(dot(d,s),-1.,1.));e+=uDisk*(1.-grey*.93)*(smoothstep(.0235,.0220,m)*vec3(2.5,2.6,2.7)*(.72+.42*n2((d.xy-s.xy)*95.+3.))+vec3(.16,.21,.32)*exp(-m*16.));
+   }c=mix(c,e,night);}
   if(d.y>.015){
    // Fair-weather cloud on a flat layer, lit from the side of the sun, with thin high streaks above.
    vec2 p=d.xz/(d.y+.10),w=vec2(uTime*.0045,uTime*.0016);
    float n=fbm(p*.62+w),cover=smoothstep(.50,.76,n),lit=${LITE?'clamp(1.35-(n-.5)*3.4,0.,1.)':'clamp((n-fbm(p*.62+w+s.xz*.16))*3.2+.55,0.,1.)'};
    float veil=pow(${LITE?'n2':'fbm'}(vec2(p.x*.22+p.y*.10,p.y*.95-p.x*.25)+w*.5+20.)*${LITE?'.8':'1.'},2.2);
    float fade=smoothstep(.015,.16,d.y);
-   vec3 body=mix(vec3(.56,.66,.84),vec3(1.30,1.24,1.18),lit)+vec3(1.,.72,.42)*(.55*pow(a,6.)+1.6*pow(a,40.))*(1.-cover*.55);
-   c=mix(c,vec3(.98,1.,1.03)+vec3(.6,.36,.16)*pow(a,8.),veil*.62*fade);
-   c=mix(c,body,cover*fade*.88);
-   c+=uDisk*vec3(1.,.86,.62)*(26.*smoothstep(.99952,.99975,a)+3.2*pow(a,1400.))*(1.-cover*.93);
+   cover=max(cover,grey*(.70+.30*smoothstep(.25,.6,n)));vec3 body=mix(vec3(.56,.66,.84),vec3(1.30,1.24,1.18),lit)+vec3(1.,.72,.42)*(.55*pow(a,6.)+1.6*pow(a,40.))*(1.-cover*.55)*(1.-grey);body=mix(body,mix(vec3(.50,.27,.36),vec3(1.55,.62,.34),lit),dusk);body=mix(body,vec3(.022,.034,.062)+vec3(.09,.12,.17)*lit*(.25+pow(a,5.)),night);body=mix(body,vec3(dot(body,vec3(.3,.6,.1)))*vec3(.93,.98,1.06),grey*.8);
+   c=mix(c,mix(vec3(.98,1.,1.03)+vec3(.6,.36,.16)*pow(a,8.),vec3(1.35,.55,.42),dusk),veil*.62*fade*(1.-night));
+   c=mix(c,body,cover*mix(fade,1.,grey)*mix(.88,.97,grey));
+   c+=uDisk*(1.-dusk)*(1.-night)*(1.-grey)*vec3(1.,.86,.62)*(26.*smoothstep(.99952,.99975,a)+3.2*pow(a,1400.))*(1.-cover*.93);
   }
   gl_FragColor=vec4(c,1.);${FINISH}}`})}
 // Mountains: rock where it is steep, snow where it can lie, both broken up finer than the mesh.
@@ -80,6 +103,7 @@ export function cardLight(m){
  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
   #ifdef USE_FOG
   {vec2 g=normalize(vFogDir.xz+1e-4),q=normalize(${S}.xz);float k=smoothstep(-.75,.85,dot(g,q));outgoingLight*=mix(vec3(1.18,1.04,.88),vec3(.30,.40,.58),k);outgoingLight+=vec3(.9,.55,.25)*pow(max(dot(g,q),0.),14.)*.10*(1.-smoothstep(.45,.75,diffuseColor.a*.5));}
+  outgoingLight*=uLit;
   #endif
   #include <opaque_fragment>`)};m.customProgramCacheKey=()=>'cards';return m
 }

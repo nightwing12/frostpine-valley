@@ -108,7 +108,7 @@ ${LITE?`    float e=abs(vTip.x),lump=vLump;
     float rime=smoothstep(.50,.78,lump*.62+fine*.38+.10*vTip.y);diffuseColor.rgb=mix(green,vec3(.62,.70,.76),rime*.62);`}`}`)
    .replace('#include <normal_fragment_maps>',LITE?'#include <normal_fragment_maps>':`#include <normal_fragment_maps>
     normal=normalize(normal+(vec3(nn(vBough*${cap?'9.':'24.'}),nn(vBough*${cap?'9.':'24.'}+40.),nn(vBough*${cap?'9.':'24.'}+80.))-.5)*${cap?'.55':'1.1'});`)
-   .replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*vec3(1.,.82,.52)*pow(max(dot(normalize(-vViewPosition),(viewMatrix*vec4(SUNWARD,0.)).xyz),0.),3.)*${cap?'.30':'1.5'};
+   .replace('#include <opaque_fragment>',`outgoingLight+=uLit*uAirGlow*diffuseColor.rgb*vec3(1.,1.24,1.53)*pow(max(dot(normalize(-vViewPosition),(viewMatrix*vec4(SUNWARD,0.)).xyz),0.),3.)*${cap?'.30':'1.5'};
     #include <opaque_fragment>`).replace('SUNWARD',`vec3(${SUN_DIR.toArray().map(v=>v.toFixed(5))})`)
  };m.customProgramCacheKey=()=>'needles'+cap;return m
 }

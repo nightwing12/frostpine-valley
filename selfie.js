@@ -7,6 +7,7 @@ const POSES=[
  {name:'Selfie',R:t=>[[-.17,1.02,.52],[-.05,.25,1],[.45,.1,1]],L:null,add:{chest:[-2,12,0],neck:[0,-4,5],head:[-2,-8,8]},turn:.10},
  {name:'Wave',L:t=>[[(innerHeight>innerWidth?.205:.27)+.04*sin(t*9),1.235,.15],[.28*sin(t*9)+.10,1,.05],[0,.05,1]],R:null,add:{chest:[0,-3,-3],neck:[0,0,-3],head:[-2,2,-6]},turn:-.06},
  {name:'Hooray',L:t=>[[.25,1.44+.02*sin(t*5),.05],[.25,1,.05],[-.1,.05,1]],R:t=>[[-.25,1.44+.02*sin(t*5+1),.05],[-.25,1,.05],[.1,.05,1]],add:{spine:[-3],chest:[-5],head:[-6,0,3]},turn:0},
+ {name:'Heart hands',L:t=>[[.050,.985+.006*sin(t*3),.265],[-.42,.86,.12],[-.86,-.42,-.05]],R:t=>[[-.050,.985+.006*sin(t*3),.265],[.42,.86,.12],[.86,-.42,-.05]],add:{chest:[3],neck:[2,0,4],head:[2,0,9]},turn:0},
  {name:'Hands on hips',L:()=>[[.185,.74,.045],[-.35,-.45,.55],[-1,0,-.1]],R:()=>[[-.185,.74,.045],[.35,-.45,.55],[1,0,-.1]],add:{hips:[0,0,-3],spine:[-2,0,2],chest:[-4,6,3],head:[0,-6,7]},turn:.14}]
 for(const p of POSES)for(const k in p.add)while(p.add[k].length<3)p.add[k].push(0)
 export function selfies(){
