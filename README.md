@@ -12,6 +12,12 @@ A small, peaceful winter playground in the browser. Open `index.html` directly (
 - **Animals.** Deer, elk, moose, foxes, squirrels, rabbits and a snowshoe hare wander, graze, listen and keep their distance. Cardinals, chickadees, blue jays and snow buntings flit about, a flock passes over now and then, and a snowy owl keeps watch.
 - **Photos.** Look closer to raise the camera, then take a picture. The album ticks off each kind of animal and keeps the photos in the browser on this device; nothing is uploaded.
 - **A cosy cabin.** Walk in through the door. Make hot chocolate at the stove in four steps and drink it, sit by the fire or at the table, put a log on, or lie down for a rest.
+- **Scout, a young husky,** sits by the cabin fire. Call him and he follows: bounding through deep snow, fetching snowballs, riding in your lap on the tube and posing for selfies.
+- **Skating.** On the pond the play buttons become spin, jump and glide, and the blades leave lines in the ice until fresh snow covers them.
+- **A snow fort** goes up by the red flag in four rows. Stand inside to play the snowball game: 45 seconds, five targets, and your best score is kept.
+- **Day, sunset and night, and four kinds of weather.** Carry a lantern under the northern lights; falling snow fills your tracks.
+- **Clothes** for both children in many colours, and **fifteen hidden ornaments** that unlock more. Paw prints lead to two of them.
+- **Install it** from the menu to play full screen and offline.
 - Skate on the pond, wade through drifts and climb out of the snow pocket between the pond and the hill.
 
 | Action | Keyboard and mouse | Xbox | PlayStation | Touch |
@@ -33,6 +39,9 @@ A small, peaceful winter playground in the browser. Open `index.html` directly (
 | Girl or boy | Buttons | X | Square | Places menu |
 | Return | R | B | Circle | – |
 | Selfie (Q changes pose, Space takes it) | T | D-pad up | D-pad up | Selfie button |
+| Call Scout | H | – | – | Places menu |
+| Spin, jump, glide on the ice | G, Q, C | LB, RB, D-pad down | L1, R1, D-pad down | Buttons |
+| Time of day, weather | N, B | – | – | Places menu |
 | Sound on or off | M | – | – | Places menu |
 
 Phones and tablets are detected and get touch controls plus `game.lite.js`, a lighter build. Add `?mobile` or `?desktop` to override.

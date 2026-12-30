@@ -238,6 +238,16 @@ const parts={
    out.seen=seen.size;out.kept=JSON.parse(localStorage.getItem('frostpine-finds')).length;g.arrive({to:0,arrive:[0,14,0],say:''});run(3);click('#picker button:last-child');run(5);out.unlocked=document.querySelectorAll('#wardrobe button:disabled').length;return out})
   assert.ok(r.open&&r.closed&&r.locked===5&&r.unlocked===0,JSON.stringify(r));assert.ok(r.girl===r.again&&r.girl!==r.boy&&r.saved==='#1f6f9c',JSON.stringify(r));assert.ok(!r.lost.length&&r.seen===15&&r.kept===15&&r.trail>30,JSON.stringify(r));return r.seen+' ornaments'
  },
+ // Tricks on the pond, a fort built in four goes that then blocks the way, and a round of the snowball game.
+ async winterplay(page){
+  const r=await page.evaluate(()=>{const g=frostpine,out={},run=n=>{for(let i=0;i<n;i++){now-=50-1000/30;step()}},k=g.keys,press=c=>onkeydown({code:c});localStorage.removeItem('frostpine-fort');g.yard.stage=0;quiet()
+   g.arrive({to:0,arrive:[-6,6,0],say:''});run(5);k().KeyW=1;run(40);k().KeyW=0;press('KeyG');let turns=0;for(let i=0;i<95;i++){run(1);turns=Math.max(turns,g.skate.turned)}out.spin=[turns/6.28,g.skate.trick]
+   press('KeyQ');let high=0;const y0=g.get().ground;for(let i=0;i<45;i++){run(1);high=Math.max(high,g.scene.getObjectByName?g.rig().wrap.position.y:0)}out.jump=high-y0;press('KeyC');run(20);out.glide=g.skate.trick;run(80);const px=g.skate.canvas.getContext('2d').getImageData(0,0,g.skate.canvas.width,g.skate.canvas.height).data;let ink=0;for(let i=3;i<px.length;i+=4)if(px[i])ink++;out.ink=ink
+   g.arrive({to:0,arrive:[15.4,6.2,-2.7],say:''});run(5);out.hint=document.querySelector('#hint').textContent;for(let i=0;i<4;i++){press('KeyE');run(115)}out.stage=g.yard.stage;out.saved=JSON.parse(localStorage.getItem('frostpine-fort')).stage
+   g.arrive({to:0,arrive:[15,8,Math.PI-Math.PI/8],say:''});run(5);k().KeyW=1;run(90);k().KeyW=0;const s=g.get();out.held=Math.hypot(s.x-15,s.z-8)
+   g.arrive({to:0,arrive:[15,8,Math.PI-Math.PI/8],say:''});run(5);press('KeyE');run(110);out.on=!!g.yard.game;let best=0;for(let i=0;i<1500&&g.yard.game;i++){const t=g.yard.targets.filter(t=>t.want&&t.clock>1)[0],s=g.get();best=g.yard.game.score;if(g.play.mode==='none'&&!g.play.busy)press('KeyQ');else if(g.play.mode==='hold'&&!g.play.busy&&t){g.turnTo(Math.atan2(-(t.x-s.x),-(t.z-s.z))+.03,-.1);press('KeyQ')}run(1)}out.score=best;run(5);out.best=JSON.parse(localStorage.getItem('frostpine-fort')).best;out.over=!g.yard.game;return out})
+  assert.ok(r.spin[0]>3&&!r.spin[1]&&r.jump>.3&&r.glide==='glide'&&r.ink>500,JSON.stringify(r));assert.match(r.hint,/build a snow fort/);assert.ok(r.stage===4&&r.saved===4&&r.held<1.6,'fort '+JSON.stringify(r));assert.ok(r.on&&r.over&&r.score>=80&&r.best>=r.score,'game '+JSON.stringify(r));return r.score+' points'
+ },
  // A selfie: the child turns to the lens, strikes every pose, is photographed by name with whoever is behind, and walks off again.
  async selfie(page){
   const r=await page.evaluate(()=>{const g=frostpine,out={poses:[]},run=n=>{for(let i=0;i<n;i++){now-=50-1000/30;step()}};quiet();g.arrive({to:0,arrive:[2,16,2.9],say:''});g.play.build(2.6,20.5,0);run(5);onkeydown({code:'KeyT'});run(60)

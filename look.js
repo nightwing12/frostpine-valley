@@ -10,7 +10,7 @@ export const GLOBAL={uHaze:{value:new T.Vector3(.397,.578,.838)},uAirGlow:{value
 T.ShaderChunk.common+='\nuniform vec3 uHaze,uAirGlow,uLit;uniform vec4 uLampA,uLampB;uniform float uThick;\n'
 T.ShaderChunk.lights_fragment_end+=`
  {vec4 lamp=uLampA;for(int i=0;i<2;i++){if(lamp.w>.001){vec3 q=(viewMatrix*vec4(lamp.xyz,1.)).xyz+vViewPosition;float d=length(q),reach=i==0?9.:17.,k=clamp(1.-pow(d/reach,4.),0.,1.);
-  reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.50,.17)*lamp.w*k*k*(max(dot(normal,q/max(d,.01)),0.)*.8+.2)/(d*d+(i==0?.5:3.));}lamp=uLampB;}}
+  reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.50,.17)*lamp.w*k*k*(max(dot(normal,q/max(d,.01)),0.)*.8+.2)/(d*d+(i==0?.85:3.));}lamp=uLampB;}}
 `
 // Haze: thicker with distance, blue away from the sun and golden towards it. Every material picks this up.
 T.ShaderChunk.fog_pars_vertex='#ifdef USE_FOG\nvarying float vFogDepth;varying vec3 vFogDir;\n#endif'

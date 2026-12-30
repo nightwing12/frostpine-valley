@@ -90,9 +90,10 @@ export function explorer(scene,{onReady,onError}){
   const speed=Math.hypot(vx,vz),{legs,actions,bones,weights}=rig
   if(snap){angle=yaw;vel.set(vx,0,vz);acc.set(0,0,0);lean=bank=look=drop=0;for(const n in weights)weights[n]=0;weights[ride&&!(seatTo<1)?'ride':'idle']=1}
   // ---- facing and momentum ----
-  const target=ride?(s.heading??yaw):s.face!=null?s.face:speed>.18?Math.atan2(-vx,-vz):angle,diff=wrapAngle(target-angle)
+  const target=s.spin?angle:ride?(s.heading??yaw):s.face!=null?s.face:speed>.18?Math.atan2(-vx,-vz):angle,diff=wrapAngle(target-angle)
   const rate=ride?20:ice?5:7+3*Math.min(1,speed/3)
   if(!snap)angle=wrapAngle(angle+diff*(1-Math.exp(-rate*dt)))
+  if(s.spin)angle=wrapAngle(angle+s.spin*dt)
   const sa=Math.sin(angle),ca=Math.cos(angle)
   if(dt>0){va.set((vx-vel.x)/dt,0,(vz-vel.z)/dt).clampLength(0,9);acc.lerp(va,1-Math.exp(-9*dt));vel.set(vx,0,vz)}
   const push=-(acc.x*sa+acc.z*ca)

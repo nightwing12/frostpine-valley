@@ -7,7 +7,7 @@ const {clamp,damp,lerp,smoothstep}=T.MathUtils,wrapAngle=a=>Math.atan2(Math.sin(
 const HELD=.05,PACKED=.085,HEAVY=.13           // hand-sized, rolling start, too big to throw
 export const TIERS=[{min:.25,cap:.33,name:'bottom'},{min:.19,cap:.245,name:'middle'},{min:.14,cap:.18,name:'head'}]
 export const FACE=['carrot','eyes','smile','buttons','arms','hat']
-export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,noise,toast,shadows,flake,startle,sound={}}){
+export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,noise,toast,shadows,flake,startle,sound={},extra={}}){
  let mode='none',clock=0,act=null,actClock=0,ball=null,men=[],flying=[],splats=[],go=null,item=null,roll=0,area=0,announced='',view=null
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),UP=V(0,1,0),me={x:0,y:0,z:0,angle:0},F=V(),L=V(),hands={R:{p:V(),w:0,f:V(),n:V()},L:{p:V(),w:0,f:V(),n:V()}},packAt=V(),packTurn=new T.Quaternion(),tmp=V(),tmp2=V()
  const local=(x,y,z,out=V())=>out.set(me.x,me.y,me.z).addScaledVector(L,x).addScaledVector(UP,y).addScaledVector(F,z)
@@ -70,7 +70,7 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
   start('angel')
  }
  const blocked=(x,z,pad=0)=>pond(x,z)<1+pad*.12||solid(x,z,pad)
- function solid(x,z,pad=0){return trees().some(([a,b])=>Math.hypot(a-x,b-z)<.42+pad)||area===0&&Math.abs(x+10)<4.3+pad&&Math.abs(z+15)<2.9+pad||inside().some(m=>Math.hypot(m.x-x,m.z-z)<m.balls[0].r+pad)}
+ function solid(x,z,pad=0){return extra.wall?.(x,z,pad)||trees().some(([a,b])=>Math.hypot(a-x,b-z)<.42+pad)||area===0&&Math.abs(x+10)<4.3+pad&&Math.abs(z+15)<2.9+pad||inside().some(m=>Math.hypot(m.x-x,m.z-z)<m.balls[0].r+pad)}
  function ballKey(){
   if(!open())return
   if(mode==='none'){if(pond(me.x,me.z)<1.05)return toast('No snow to scoop on the ice');start('scoop');after=null}
@@ -147,7 +147,7 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
    if(d>.035&&go.time<3){const v=Math.min(1.05,d*5);out.vx=dx/d*v;out.vz=dz/d*v;if(d<.35||go.man&&Math.hypot(go.man.x-me.x,go.man.z-me.z)<go.man.balls[0].r+.5)out.face=Math.atan2(me.x-go.man.x,me.z-go.man.z)}
    else{const f=Math.atan2(me.x-go.man.x,me.z-go.man.z);out.face=f;if(Math.abs(wrapAngle(f-me.angle))<.10||go.time>4.5){const then=go.then;go=null;then()}}
   }
-  if(act){actClock+=dt;out.lock=act!=='throw'}
+  if(act){actClock+=dt*(act==='scoop'&&extra.quick?.()?2.4:1);out.lock=act!=='throw'}
   const w=(n,a,b)=>clamp(n/a,0,1)*clamp((b-n)/.28,0,1),ease=x=>x*x*(3-2*x),t=actClock
   if(act==='angel'){
    out.act={pose:TRACKS.angel(t),w:ease(clamp(t/.3,0,1))*ease(clamp((ANGEL.end-t)/.3,0,1))};out.act.free=out.act.pose.free[0];out.act.lie=out.act.pose.lie[0]
@@ -165,7 +165,7 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
    const tw=throwTwist(t);out.act={add:tw,addW:1};out.slow=.5;out.face=s.yaw
    const p=HANDS.throw.R(t);local(...p,hands.R.p);hands.R.w=ease(clamp((THROW-t)/.3,0,1));dir(hands.R.f,.1,t<.45?.8:-.3,t<.3?-.2:.8);dir(hands.R.n,.1,t<.3?.8:.2,t<.3?.5:1)
    local(...HANDS.throw.L(t),hands.L.p);hands.L.w=ease(clamp(t/.2,0,1))*ease(clamp((THROW-t)/.35,0,1));dir(hands.L.f,-.1,.1,1);dir(hands.L.n,0,-1,.1)
-   if(t>=.465&&ball){const e=clamp(s.pitch+.30,-.55,.62),v=11.5;ball.v=V(-Math.sin(s.yaw)*Math.cos(e)*v,Math.sin(e)*v+1.1,-Math.cos(s.yaw)*Math.cos(e)*v);ball.life=4;flying.push(ball);ball.mesh.layers.disable(3);ball=null;mode='none'}
+   if(t>=.465&&ball){const e=clamp(s.pitch+.30,-.55,.62),v=11.5;ball.v=extra.aim?.({x:me.x,y:me.y,z:me.z,yaw:s.yaw,pitch:s.pitch})||V(-Math.sin(s.yaw)*Math.cos(e)*v,Math.sin(e)*v+1.1,-Math.cos(s.yaw)*Math.cos(e)*v);ball.life=4;flying.push(ball);ball.mesh.layers.disable(3);ball=null;mode='none'}
    if(t>=THROW)act=null
   }else if(act==='pat'){
    const m=men.at(-1);out.act={pose:TRACKS.pat(t),w:ease(w(t+.3,.3,PAT))};onBall(m.balls[0],.05*Math.max(0,Math.sin(t*17)),ease(clamp((PAT-t)/.3,0,1)),.35);if(t>=PAT)act=null
@@ -249,12 +249,12 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
    if(p.y<(pond(p.x,p.z)<1?-.055:height(p.x,p.z)))hit={n:UP,ground:true}
    else for(const [x,z,s] of trees())if(p.y<height(x,z)+(s||7)*.8&&Math.hypot(x-p.x,z-p.z)<.24){hit={n:V(p.x-x,0,p.z-z).normalize()};break}
    if(!hit&&area===0&&Math.abs(p.x+10)<cabin[0]&&Math.abs(p.z+15)<cabin[1]&&p.y<cabin[2])hit={n:cabin[0]-Math.abs(p.x+10)<cabin[1]-Math.abs(p.z+15)?V(Math.sign(p.x+10),0,0):V(0,0,Math.sign(p.z+15))}
-   if(!hit)for(const m of inside())for(const s of m.balls)if(p.distanceTo(s.mesh.position)<s.r+.03)hit={n:p.clone().sub(s.mesh.position).normalize()}}
+   if(!hit)for(const m of inside())for(const s of m.balls)if(p.distanceTo(s.mesh.position)<s.r+.03)hit={n:p.clone().sub(s.mesh.position).normalize()};hit||=extra.struck?.(p)||null}
   if(!hit&&b.life>0)return
   flying.splice(i,1);b.mesh.removeFromParent();if(!hit)return
   spray.burst(p.x,p.y+.04,p.z,hit.n.x*1.1+b.v.x*.08,1.5,hit.n.z*1.1+b.v.z*.08,34,.8);startle(p.x,p.z)
   if(hit.ground){if(pond(p.x,p.z)>1)field.press(p.x,p.z,p.x+b.v.x*.006,p.z+b.v.z*.006,.05,.04,.045,{edge:.035,rim:.05,pile:.9,cap:.035})}
-  else{const m=splats.length>23?splats.shift():new T.Mesh(lump,packed);scene.add(m);m.area=area;m.visible=true;m.position.copy(p).addScaledVector(hit.n,-.012);m.quaternion.setFromUnitVectors(UP,hit.n);m.scale.set(.075+Math.random()*.03,.022,.08);splats.push(m)}
+  else if(!hit.clean){const m=splats.length>23?splats.shift():new T.Mesh(lump,packed);scene.add(m);m.area=area;m.visible=true;m.position.copy(p).addScaledVector(hit.n,-.012);m.quaternion.setFromUnitVectors(UP,hit.n);m.scale.set(.075+Math.random()*.03,.022,.08);splats.push(m)}
  }
  // ---- after the explorer is posed: contact with the actual limbs ----
  const pts={}

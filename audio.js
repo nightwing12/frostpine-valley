@@ -60,6 +60,9 @@ export function soundscape(){
   smash(f){play(pick(creak),.55+.25*f,.55,0,1000);play(pick(knock),.8*f,.5,0,240);for(let i=0;i<9;i++)later(70+i*85+random()*50,()=>play(pick(random()<.5?crunch:creak),R(.08,.30)*(1-i/10),R(.55,1.1),R(-.5,.5),1800))},
   shutter(){play(pops[2],.22,1.1);later(75,()=>play(pops[1],.18,1.1))},
   // An animal at this distance (metres) and side (-1 left, 1 right).
+  tick(go){if(ctx&&on)voice([[0,go?1320:880,0],[.005,go?1320:880,1],[go?.35:.14,go?1320:880,0]],{wave:'sine',volume:.09,dark:6000})},
+  knock(){play(pick(knock),.9,1.25,0,1400);if(ctx&&on)voice([[0,1760,0],[.005,1760,1],[.25,1760,0]],{wave:'sine',volume:.06,dark:7000})},
+  carve(v){play(pick(creak),.22*v,1.5,0,2400)},
   chime(){if(ctx&&on)[[0,1568],[110,2093],[220,2637],[360,3136]].forEach(([w,f])=>later(w,()=>voice([[0,f,0],[.006,f,1],[.12,f,.35],[.7,f,0]],{wave:'sine',volume:.075,dark:9000})))},
   whistle(){if(ctx&&on){whistle([[0,1150,0],[.05,1300,1],[.24,1750,1],[.30,1780,0]],.10,0,0);later(390,()=>whistle([[0,1750,0],[.04,1800,1],[.20,1250,.9],[.30,1180,0]],.10,0,0))}},
   call(kind,distance,side,alarm=false){if(!ctx||!on||!CALLS[kind])return;const v=1/(1+(distance/9)**1.4);if(v>.02)CALLS[kind](v,side*.85,alarm)},
