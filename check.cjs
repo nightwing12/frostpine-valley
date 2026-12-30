@@ -206,10 +206,11 @@ const phone={viewport:{width:390,height:664},isMobile:true,hasTouch:true,deviceS
 
 ;(async()=>{
  const names=process.argv.slice(2).length?process.argv.slice(2):Object.keys(parts)
- const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
+ const browser=await chromium.launch({...(process.env.BROWSER_PATH?{executablePath:process.env.BROWSER_PATH}:{channel:'msedge'}),args:['--enable-unsafe-swiftshader']})
  let failed=0
  async function part(name){
   const started=Date.now(),context=await browser.newContext(name==='phone'?phone:{viewport:{width:800,height:500}}),page=await context.newPage(),errors=[]
+  if(process.env.BROWSER_PATH)page.setDefaultTimeout(240000) // drawing without a graphics card is slow
   page.on('pageerror',e=>errors.push(String(e)))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   try{

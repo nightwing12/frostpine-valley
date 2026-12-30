@@ -10,20 +10,20 @@ export const NEEDED=5
 const KEY='frostpine-rides',SECRET='frostpine-moose'
 
 export const RUNS=[
- {id:'meadow',name:'Meadow Hill',ride:'Tubing run',top:'Hilltop',ox:0,start:[14,-36],finish:10,half:2.3,stop:14,cx:()=>14,steer:9,drag:.012,push:.8,sun:null,fog:.009},
- {id:'ridge',name:'Pine Ridge',ride:'Pine Ridge',top:'Pine Ridge summit',ox:420,w:96,z0:-88,z1:88,cell:.4,start:[420,-72],finish:58,half:3.6,drop:31,steer:15,drag:.012,push:.55,fog:.0068,
+ {id:'meadow',name:'Meadow Hill',ride:'Tubing run',top:'Hilltop',ox:0,start:[14,-36],finish:10,half:2.3,stop:14,cx:()=>14,steer:9,drag:.012,push:.8,sun:null,fog:.006},
+ {id:'ridge',name:'Pine Ridge',ride:'Pine Ridge',top:'Pine Ridge summit',ox:420,w:96,z0:-88,z1:88,cell:.4,start:[420,-72],finish:58,half:3.6,drop:31,steer:15,drag:.012,push:.55,fog:.0052,
   cx(z){const t=clamp((z+72)/18,0,1);return 420+t*t*(3-2*t)*(8.5*sin((z+72)*.066))*(1-smoothstep(z,40,60))},kicks:[[-34,1.0],[8,1.35]],spruces:34,firs:300},
- {id:'summit',name:'Thunder Peak',ride:'Thunder Peak',top:'Thunder Peak summit',ox:1000,w:170,z0:-285,z1:285,cell:.5,start:[1000,-262],finish:232,half:3.9,drop:118,steer:19,drag:.0085,push:.5,fog:.0040,
+ {id:'summit',name:'Thunder Peak',ride:'Thunder Peak',top:'Thunder Peak summit',ox:1000,w:170,z0:-285,z1:285,cell:.5,start:[1000,-262],finish:232,half:3.9,drop:118,steer:19,drag:.0085,push:.5,fog:.0033,
   cx(z){const t=clamp((z+262)/30,0,1);return 1000+t*t*(3-2*t)*(21*sin((z+262)*.0235)+8.5*sin((z+262)*.057))*(1-smoothstep(z,205,240))},
   kicks:[[-196,1.0],[-128,1.25],[-64,1.1],[-52,.8],[14,1.45],[82,1.2],[96,.9],[148,1.6],[186,1.0]],spruces:58,firs:760}]
 
 // The secret one: nothing marks the way there. It is found by wandering off the forest trail, or by following the moose.
 const bends=z=>{const u=z+672,t=clamp(u/40,0,1);return t*t*(3-2*t)*(38*sin(u*.0108)+13*sin(u*.0295)+4.2*sin(u*.0610))*(1-smoothstep(z,600,642))}
-RUNS[5]={id:'moose',name:'Moose Mountain',ride:'Moose Mountain',top:'Moose Mountain summit',ox:2800,w:200,z0:-700,z1:700,cell:LITE?.9:.6,start:[2800,-672],finish:636,half:4.2,drop:345,steer:23,drag:.0072,push:.5,fog:.0042,long:true,gap:10,
+RUNS[5]={id:'moose',name:'Moose Mountain',ride:'Moose Mountain',top:'Moose Mountain summit',ox:2800,w:200,z0:-700,z1:700,cell:LITE?.9:.6,start:[2800,-672],finish:636,half:4.2,drop:345,steer:23,drag:.0072,push:.5,fog:.0036,long:true,gap:10,
  cx:z=>2800+bends(z),gorges:[[-190,-60],[300,420]],rollers:[[-560,-500],[70,150],[470,530]],arches:[-470,-20,452],
  kicks:[[-610,1.1],[-440,1.5],[-385,1.2],[-330,1.9],[-262,1.0],[-250,1.0],[-215,1.3],[10,2.2],[190,1.4],[204,1.0],[262,2.0],[436,1.2],[560,2.5]],spruces:LITE?70:135,firs:LITE?850:1700}
 export const AREAS=RUNS.slice();AREAS[3]=WOODS;AREAS[4]=CABIN;AREAS.forEach((a,i)=>a.index=i)
-export function createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,noise,mesh,mat,texture,surface,flake}){
+export function createRuns({crags,scene,snow,field,sun,valleyHeight,valleyGroup,firs,noise,mesh,mat,texture,surface,flake}){
  let rand=seedRandom(77),rides=RUNS.map(()=>0),current=0,found=false
  try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))rides=RUNS.map((_,i)=>max(0,s[i]|0));found=localStorage.getItem(SECRET)==='1'}catch{}
  const built=[{group:valleyGroup,trees:null}],links=createLinks(scene,{firs,mat,noise})
@@ -79,10 +79,10 @@ export function createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,n
   g.computeVertexNormals();const land=new T.Mesh(g,snow);land.receiveShadow=true;land.frustumCulled=false;group.add(land);field.land(run.id,land,run.w,D,nx,nz,x0,run.z0);if(run.indoor)land.visible=false}
   if(run.indoor){return {group,trees:[],room:yield* furnish(group,{surface,flake})}}
   // Distant range, standing on the same falling ground.
-  const reach=run.id==='moose'?460:run.id==='summit'?620:430,n=run.long?90:170,range=new T.PlaneGeometry(reach*2,run.long?2300:reach*2,n,run.long?230:n).rotateX(-PI/2),q=range.attributes.position,colors=[]
+  const reach=run.id==='moose'?460:run.id==='summit'?620:430,n=run.long?90:170,range=new T.PlaneGeometry(reach*2,run.long?2300:reach*2,n,run.long?230:n).rotateX(-PI/2),q=range.attributes.position
   for(let k=0;k<q.count;k++){if(!(k%400))yield;const x=q.getX(k),z=q.getZ(k),out=hypot(max(0,abs(x)-run.w*.5+5),max(0,run.z0-z-2,z-run.z1-2));let h=0;for(let s=74;s>5;s*=.52)h+=s*abs(noise(x/s+31*i,z/s+17)-.5)*1.9;q.setY(k,design(run,run.ox+clamp(x,-run.w/2,run.w/2),clamp(z,run.z0,run.z1))-9+smoothstep(out,0,34)*9+clamp((out-12)/75,0,1)*(h+14))}
-  yield;range.computeVertexNormals();yield;for(let k=0;k<q.count;k++)colors.push(...new T.Color(range.attributes.normal.getY(k)>.66+rand()*.16?0xe8f1ff:0x3a4a5d).toArray())
-  range.setAttribute('color',new T.Float32BufferAttribute(colors,3));const far=new T.Mesh(range,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));far.position.x=run.ox;group.add(far)
+  yield;range.computeVertexNormals();yield;for(let k=0;k<q.count;k++)rand() // every tree keeps its place
+  const far=new T.Mesh(range,crags);far.position.x=run.ox;group.add(far)
   if(run.trail){const w=yield* plantWoods(group,{height,rand,firs,mat});yield* links.grow(i);w.trees.push(...links.trees(i));return {group,...w}}
   // Forest: modelled spruces line the chute, light card trees fill the slopes.
   const near=[],wide=[],trees=[]

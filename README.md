@@ -32,16 +32,22 @@ A small, peaceful winter playground in the browser. Open `index.html` directly (
 | Climb out of the snow | Hold Space | Hold A | Hold Cross | Hold the prompt |
 | Girl or boy | Buttons | X | Square | Places menu |
 | Return | R | B | Circle | – |
+| Sound on or off | M | – | – | Places menu |
 
 Phones and tablets are detected and get touch controls plus `game.lite.js`, a lighter build. Add `?mobile` or `?desktop` to override.
 
 ## Building
 
-`npm ci`, then `npm run build` after editing any `.js` source. `npm test` runs the checks in installed Microsoft Edge; `node check.cjs hills play` runs selected parts. Long simulations skip GPU draws, so also watch the tour.
+`npm ci`, then `npm run build` after editing any `.js` source. `npm test` runs the checks in installed Microsoft Edge; `node check.cjs hills play` runs selected parts. Long simulations skip GPU draws, so also watch the tour. Set `BROWSER_PATH` to test in another Chromium browser.
+
+The scene is drawn in linear light and developed by `film.js`, so materials must not convert colours themselves. When the frame rate drops, contact shading goes first, then sun shafts, then resolution.
 
 | Source | Purpose |
 |---|---|
 | `main.js` | Scene, camera, input, tour |
+| `look.js` | The sun, haze, sky and clouds, rock, distant firs and pond ice |
+| `film.js` | HDR picture: contact shading, glow, sun shafts, focus, film curve, edge smoothing |
+| `weather.js`, `audio.js` | Chimney smoke, breath and lamplight; every sound, made live without files |
 | `explorer.js`, `acts.js` | Rigged child: gait, foot contact, braids, whole-body actions, hands |
 | `snowfield.js` | Snow that can be pressed and piled up |
 | `runs.js`, `play.js` | Hills and riding; angels, snowballs, snowmen |

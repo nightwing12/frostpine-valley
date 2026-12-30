@@ -1,0 +1,91 @@
+// What the light and air look like everywhere: one sun, haze that glows towards it, a sky with drifting cloud, and
+// the materials that carry a landscape (rock, needles, ice). Colours here are linear light; film.js develops them.
+import * as T from 'three'
+export const SUN_DIR=new T.Vector3(-.62,.47,-.70).normalize()
+const S=`vec3(${SUN_DIR.toArray().map(v=>v.toFixed(5))})`
+// Haze: thicker with distance, blue away from the sun and golden towards it. Every material picks this up.
+T.ShaderChunk.fog_pars_vertex='#ifdef USE_FOG\nvarying float vFogDepth;varying vec3 vFogDir;\n#endif'
+T.ShaderChunk.fog_vertex='#ifdef USE_FOG\nvFogDepth=-mvPosition.z;vFogDir=transpose(mat3(viewMatrix))*mvPosition.xyz;\n#endif'
+T.ShaderChunk.fog_pars_fragment=T.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;','varying float vFogDepth;varying vec3 vFogDir;')
+T.ShaderChunk.fog_fragment=`#ifdef USE_FOG
+ {float fd=length(vFogDir);
+ #ifdef FOG_EXP2
+ float fogFactor=1.-exp(-fogDensity*fogDensity*fd*fd);
+ #else
+ float fogFactor=smoothstep(fogNear,fogFar,fd);
+ #endif
+ float toSun=max(dot(vFogDir/max(fd,1e-4),${S}),0.);
+ vec3 haze=fogColor*mix(vec3(.86,.96,1.08),vec3(1.35,1.16,.98),toSun*toSun)+vec3(1.,.66,.34)*(.38*pow(toSun,8.)+.35*pow(toSun,40.));
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,fogFactor);}
+#endif`
+export const NOISE=`
+ float n2h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.x)*p.y+p.x*7.13);}
+ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(n2h(i),n2h(i+vec2(1,0)),f.x),mix(n2h(i+vec2(0,1)),n2h(i+vec2(1,1)),f.x),f.y);}
+ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<OCT;i++){s+=a*n2(p);p=mat2(1.62,1.18,-1.18,1.62)*p+7.3;a*=.5;}return s;}`
+const octaves=n=>NOISE.replace('OCT',String(n))
+export const skyTime={value:0}
+export function skyMaterial(disk=true){return new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{uTime:skyTime,uDisk:{value:disk?1:0}},
+ vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec3 v;uniform float uTime,uDisk;${octaves(LITE?4:5)}
+ void main(){vec3 d=normalize(v),s=${S};float a=max(dot(d,s),0.),h=max(d.y,0.);
+  // Deep blue overhead, pale and warm near the ground.
+  vec3 c=mix(vec3(.58,.78,1.02),vec3(.085,.27,.74),1.-exp(-h*3.6));c=mix(c,vec3(.040,.135,.48),smoothstep(.25,1.,h));
+  c=mix(c,vec3(1.05,.86,.66),exp(-h*9.)*(.10+.62*pow(a,3.)));
+  c+=vec3(1.,.70,.40)*(.32*pow(a,7.)+.75*pow(a,60.));
+  if(d.y>.015){
+   // Fair-weather cloud on a flat layer, lit from the side of the sun, with thin high streaks above.
+   vec2 p=d.xz/(d.y+.10),w=vec2(uTime*.0045,uTime*.0016);
+   float n=fbm(p*.62+w),cover=smoothstep(.50,.76,n),lit=clamp((n-fbm(p*.62+w+s.xz*.16))*3.2+.55,0.,1.);
+   float veil=pow(fbm(vec2(p.x*.22+p.y*.10,p.y*.95-p.x*.25)+w*.5+20.),2.2);
+   float fade=smoothstep(.015,.16,d.y);
+   vec3 body=mix(vec3(.56,.66,.84),vec3(1.30,1.24,1.18),lit)+vec3(1.,.72,.42)*(.55*pow(a,6.)+1.6*pow(a,40.))*(1.-cover*.55);
+   c=mix(c,vec3(.98,1.,1.03)+vec3(.6,.36,.16)*pow(a,8.),veil*.62*fade);
+   c=mix(c,body,cover*fade*.88);
+   c+=uDisk*vec3(1.,.86,.62)*(26.*smoothstep(.99952,.99975,a)+3.2*pow(a,1400.))*(1.-cover*.93);
+  }
+  gl_FragColor=vec4(c,1.);}`})}
+// Mountains: rock where it is steep, snow where it can lie, both broken up finer than the mesh.
+export function rockface(){
+ const m=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,envMapIntensity:.85})
+ m.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vAt,vUpright;').replace('#include <project_vertex>','#include <project_vertex>\nvAt=(modelMatrix*vec4(transformed,1.)).xyz;vUpright=normalize(mat3(modelMatrix)*objectNormal);')
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vAt,vUpright;float vSnowy;'+octaves(LITE?3:5)+`
+   float crag(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return fbm(p.zy*vec2(1.,.75))*w.x+fbm(p.xz)*w.y+fbm(p.xy*vec2(1.,.75)+31.)*w.z;}
+   vec3 dent(vec3 n,float h,float k){vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition);vec3 a=cross(Y,n),b=cross(n,X);float d=dot(X,a);vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b);return normalize(abs(d)*n-k*g);}`)
+  .replace('#include <color_fragment>',`#include <color_fragment>
+   vec3 up=normalize(vUpright);float big=crag(vAt*.11,up),mid=crag(vAt*.52+9.,up);
+   float lie=up.y+(big-.5)*.55+(mid-.5)*.42;vSnowy=smoothstep(.60,.70,lie);
+   float strata=.5+.5*sin(vAt.y*.85+big*9.+vAt.x*.07);
+   vec3 rock=mix(vec3(.060,.068,.082),vec3(.185,.180,.178),mid*.75+strata*.22);rock=mix(rock,vec3(.20,.165,.135),smoothstep(.55,.75,big)*.45);
+   rock=mix(rock,vec3(.60,.67,.77),.34*smoothstep(.40,.60,lie)); // rime in the cracks
+   diffuseColor.rgb=mix(rock,vec3(.86,.90,.95),vSnowy);`)
+  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   {float near=1.-smoothstep(90.,320.,length(vViewPosition));normal=dent(normal,mix(mid*2.6+big*4.,mid*.35,vSnowy),.35+.65*near);}`)
+ }
+ m.customProgramCacheKey=()=>'rockface';return m
+}
+// Flat pictures of firs, far away. They take their light from which way we look: gold behind us, blue against the sun.
+export function cardLight(m){
+ m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+  #ifdef USE_FOG
+  {vec2 g=normalize(vFogDir.xz+1e-4),q=normalize(${S}.xz);float k=smoothstep(-.75,.85,dot(g,q));outgoingLight*=mix(vec3(1.18,1.04,.88),vec3(.30,.40,.58),k);outgoingLight+=vec3(.9,.55,.25)*pow(max(dot(g,q),0.),14.)*.10*(1.-smoothstep(.45,.75,diffuseColor.a*.5));}
+  #endif
+  #include <opaque_fragment>`)};m.customProgramCacheKey=()=>'cards';return m
+}
+// Pond ice: clear and dark in the middle, dusted by the wind, with snow creeping in from an uneven shore.
+export const SHORE=`float shore(vec2 w){float r=length(vec2((w.x+9.)/9.,w.y/10.)),a=fbm(w*.42),b=fbm(w*1.9+4.);return clamp(smoothstep(.80,.985,r+(a-.5)*.36+(b-.5)*.10)+.62*smoothstep(.58,.80,fbm(vec2(w.x*.30+w.y*.16,w.y*1.1-w.x*.4)+17.)+(b-.5)*.25),0.,1.);}`
+export function pondIce(m){
+ m.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vAt;').replace('#include <project_vertex>','#include <project_vertex>\nvAt=(modelMatrix*vec4(transformed,1.)).xyz;')
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vAt;float drifted;'+octaves(4)+SHORE)
+   .replace('#include <map_fragment>',`#include <map_fragment>\ndrifted=shore(vAt.xz);{float l=dot(diffuseColor.rgb,vec3(.333));diffuseColor.rgb=mix(vec3(.020,.060,.085),vec3(.30,.47,.56),smoothstep(.10,.62,l));}diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.89,.95),drifted);`)
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor*.55,.09,.5),.92,drifted);')
+ };m.customProgramCacheKey=()=>'pond';return m
+}
+export function pondMirror(m){
+ m.vertexShader=m.vertexShader.replace('varying vec4 vUv;','varying vec4 vUv;varying vec3 vAt;').replace('vUv = textureMatrix','vAt=(modelMatrix*vec4(position,1.)).xyz;vUv = textureMatrix')
+ m.fragmentShader=`uniform vec3 color;uniform sampler2D tDiffuse;varying vec4 vUv;varying vec3 vAt;${octaves(4)}${SHORE}
+ void main(){vec3 e=cameraPosition-vAt;float l=length(e),c=abs(e.y)/l,f=.05+.95*pow(1.-c,3.2);vec2 w=(vec2(fbm(vAt.xz*3.1),fbm(vAt.zx*3.1+8.))-.5)*.030/(1.+l*.08);vec2 u=vUv.xy/vUv.w+w;
+  vec3 r=(texture2D(tDiffuse,u).rgb*2.+texture2D(tDiffuse,u+vec2(.004,.002)).rgb+texture2D(tDiffuse,u-vec2(.002,.004)).rgb)*.25;
+  gl_FragColor=vec4(r*vec3(.86,.95,1.),clamp(f*.85,0.,.8)*(1.-shore(vAt.xz)));}`
+}

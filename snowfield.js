@@ -1,6 +1,7 @@
 // Deformable snow. A scrolling depth map stores how far the surface has been pressed (or
 // piled) in metres. A dense mesh around the explorer displaces it; farther out it is shaded only.
 import * as T from 'three'
+import {SUN_DIR} from './look.js'
 const N=1024,CELL=.025,HALF=LITE?96:144          // 25.6 m of memory, 7.2 m of real geometry
 const mod=(a,n)=>((a%n)+n)%n
 const GLSL=`
@@ -12,7 +13,7 @@ float within(vec2 w){vec2 d=abs(w-uCenter);return 1.-smoothstep(11.,12.4,max(d.x
 export function snowfield(renderer,scene,base){
  const depth=new Float32Array(N*N),map=new T.DataTexture(depth,N,N,T.RedFormat,T.FloatType)
  map.needsUpdate=true
- const uniforms={uPress:{value:map},uGround:{value:null},uSilhouette:{value:null},uCenter:{value:new T.Vector2()},uOrigin:{value:new T.Vector2()},uGrid:{value:new T.Vector4(1,1,1,0)},uShift:{value:new T.Vector2()},uSun:{value:new T.Matrix4()},uSunTint:{value:new T.Color(.52,.60,.74)}}
+ const uniforms={uPress:{value:map},uGround:{value:null},uSilhouette:{value:null},uCenter:{value:new T.Vector2()},uOrigin:{value:new T.Vector2()},uGrid:{value:new T.Vector4(1,1,1,0)},uShift:{value:new T.Vector2()},uSun:{value:new T.Matrix4()},uSunTint:{value:new T.Color(.33,.42,.62)}}
  let ci=0,cj=0,dirtyLo=N,dirtyHi=-1
  const grounds=new Map()
 
@@ -43,16 +44,27 @@ export function snowfield(renderer,scene,base){
     if(snowNear>0.){float e=${CELL};snowD=press(vSnow.xz);float a=press(vSnow.xz+vec2(e,0.)),b=press(vSnow.xz-vec2(e,0.)),c=press(vSnow.xz+vec2(0.,e)),d=press(vSnow.xz-vec2(0.,e));
      snowG=vec2(a-b,c-d)/(2.*e);
      float worked=smoothstep(.004,.03,abs(snowD)+.02*length(snowG));
-     snowG+=worked*.55*(vec2(snowGrain(vSnow.xz*62.),snowGrain(vSnow.zx*62.+9.))-.5)+worked*.4*(vec2(snowGrain(vSnow.xz*23.),snowGrain(vSnow.zx*23.+5.))-.5);
+     snowG+=worked*.62*(vec2(snowGrain(vSnow.xz*62.),snowGrain(vSnow.zx*62.+9.))-.5)+worked*.4*(vec2(snowGrain(vSnow.xz*23.),snowGrain(vSnow.zx*23.+5.))-.5);
      float r=.085;float wide=(press(vSnow.xz+vec2(r,0.))+press(vSnow.xz-vec2(r,0.))+press(vSnow.xz+vec2(0.,r))+press(vSnow.xz-vec2(0.,r)))*.25;
-     snowO=clamp((wide-snowD)*7.+max(0.,-snowD)*1.1,0.,.62)*snowNear;snowG*=snowNear;}`)
+     snowO=clamp((wide-snowD)*7.+max(0.,-snowD)*1.1,0.,.62)*snowNear;snowG*=snowNear;}
+    // Low ridges combed by the wind, at two sizes, seen best where the sun rakes across them.
+    {float far=length(vViewPosition);vec2 w=mat2(.83,.56,-.56,.83)*vSnow.xz;w.x+=1.3*snowGrain(vSnow.xz*.35);float e=.05,fade=1.-smoothstep(18.,75.,far);
+     #define RIDGE(p) (snowGrain((p)*vec2(1.15,.26))*.115+snowGrain((p)*vec2(4.6,1.1)+17.)*.030)
+     float h=RIDGE(w);vec2 g=vec2(RIDGE(w+vec2(e,0.))-h,RIDGE(w+vec2(0.,e))-h)/e;snowG+=(g*mat2(.83,.56,-.56,.83))*.62*fade*(1.-smoothstep(.01,.05,abs(snowD)));}`)
    f=f.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
     normal=normalize(normal-(viewMatrix*vec4(snowG.x,0.,snowG.y,0.)).xyz);`)
    f=f.replace('#include <opaque_fragment>',`
-    outgoingLight*=mix(vec3(1.),vec3(.50,.62,.82),snowO);
-    {vec4 s=uSun*vec4(vSnow,1.);vec2 q=s.xy*.5+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&s.z>-1.){float k=0.;float w=mix(.004,.011,clamp(s.z*.5+.5,0.,1.));for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)k+=texture2D(uSilhouette,q+vec2(i,j)*w*.6).r;outgoingLight*=mix(vec3(1.),uSunTint,k/25.);}}
+    float sunlit=clamp(dot(reflectedLight.directDiffuse,vec3(.6)),0.,1.);
+    outgoingLight*=mix(vec3(1.),vec3(.42,.56,.80),snowO);
+    // Light that has wandered through the snow comes back out blue where it is thin or shaded.
+    outgoingLight+=vec3(.010,.030,.065)*(1.-sunlit)*(1.+2.*snowO);
+    // Ice crystals: each tiny cell holds one mirror, and flashes when it happens to face halfway to the sun.
+    {vec3 V=cameraPosition-vSnow;float q=length(V),lod=log2(max(q,.6)*1.15),fl=floor(lod);vec3 H=normalize(V/q+SUNWARD);float s=0.;
+     for(int k=0;k<2;k++){vec2 p=vSnow.xz*(210./exp2(fl+float(k))),i=floor(p);vec3 r=fract(sin(vec3(dot(i,vec2(127.1,311.7)),dot(i,vec2(269.5,183.3)),dot(i,vec2(419.2,371.9))))*43758.5);vec3 n=normalize(vec3((r.x-.5)*2.4,1.,(r.y-.5)*2.4));float d=length(fract(p)-.5);s+=pow(max(dot(n,H),0.),420.)*smoothstep(.5,.1,d)*(.4+r.z)*(k==0?1.-fract(lod):fract(lod));}
+     outgoingLight+=vec3(1.,.93,.84)*s*9.*sunlit*(1.-smoothstep(16.,42.,q));}
+    {vec4 s=uSun*vec4(vSnow,1.);vec2 q=s.xy*.5+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&s.z>-1.){float k=0.;float w=mix(.004,.011,clamp(s.z*.5+.5,0.,1.));for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)k+=texture2D(uSilhouette,q+vec2(i,j)*w*.6).r;outgoingLight*=mix(vec3(1.),uSunTint,k/25.*smoothstep(.08,.4,sunlit));}}
     #include <opaque_fragment>`)
-   shader.vertexShader=v;shader.fragmentShader=f
+   shader.vertexShader=v;shader.fragmentShader=f.replace('SUNWARD',`vec3(${SUN_DIR.toArray().map(v=>v.toFixed(5))})`)
   }
   material.customProgramCacheKey=()=>'snow'+patch
   return material

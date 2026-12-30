@@ -33,6 +33,6 @@ export function groundShadow(field,sun,lift=.035){
   float land(vec2 w){vec2 g=(w-uOrigin)*uGrid.x;ivec2 i=ivec2(floor(g));vec2 k=fract(g);return mix(mix(node(i),node(i+ivec2(1,0)),k.x),mix(node(i+ivec2(0,1)),node(i+ivec2(1,1)),k.x),k.y);}`)
   .replace('#include <project_vertex>',`vec4 wp=modelMatrix*vec4(transformed,1.);float fall=wp.y-land(wp.xz);for(int i=0;i<4;i++){vec3 q=wp.xyz-uRay*fall;fall+=q.y-land(q.xz);}wp.xyz-=uRay*max(fall,0.);wp.y+=uLift;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;`).replace('#include <worldpos_vertex>','vec4 worldPosition=wp;')
   // Where a tree already shades the snow there is no sun left to block.
-  s.fragmentShader=s.fragmentShader.replace(/gl_FragColor *= *vec4\([^;]*;/,'gl_FragColor=vec4(mix(vec3(1.),vec3(.60,.70,.86),getShadowMask()),1.);').replace('#include <tonemapping_fragment>','').replace('#include <colorspace_fragment>','').replace('#include <fog_fragment>','')}
+  s.fragmentShader=s.fragmentShader.replace(/gl_FragColor *= *vec4\([^;]*;/,'gl_FragColor=vec4(mix(vec3(1.),vec3(.36,.45,.64),getShadowMask()),1.);').replace('#include <tonemapping_fragment>','').replace('#include <colorspace_fragment>','').replace('#include <fog_fragment>','')}
  m.customProgramCacheKey=()=>'groundshadow';return m
 }

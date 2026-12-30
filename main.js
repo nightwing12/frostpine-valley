@@ -1,5 +1,9 @@
 import {sightline,details,forest} from './models.js'
 import * as T from 'three'
+import {SUN_DIR,skyMaterial,skyTime,rockface,cardLight,pondIce,pondMirror} from './look.js'
+import {film as pictures} from './film.js'
+import {weather} from './weather.js'
+import {soundscape} from './audio.js'
 import {snowfield,silhouette} from './snowfield.js'
 import {createRuns,powderSpray,RUNS,NEEDED} from './runs.js'
 import {TRAILS,PATHS,GUIDE,sign,snag} from './woods.js'
@@ -8,30 +12,32 @@ import {moves,CLIMB} from './moves.js'
 import {doorway,DOOR,OTHER} from './door.js'
 import {blend,reach,walled,within,crossing,mist,way,neighbours} from './links.js'
 import {photos} from './photo.js'
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.06,760),r=new T.WebGLRenderer({antialias:true,stencil:true,powerPreference:'high-performance'})
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.06,760),r=new T.WebGLRenderer({antialias:false,stencil:true,powerPreference:'high-performance'})
 document.body.append(r.domElement)
+// Everything is drawn in linear light. film.js develops it, so nothing else may convert colours.
+r.outputColorSpace=T.LinearSRGBColorSpace;r.info.autoReset=false
+const film=pictures(r),sound=soundscape()
 const ceiling=()=>Math.min(2,Math.sqrt((LITE?1500000:4600000)/(innerWidth*innerHeight)),Math.max(1.3,devicePixelRatio))
 // Upright phones get a taller field of view, so the valley does not feel like a slot.
 const wide=()=>70+16*clamp((1-innerWidth/innerHeight)/.5,0,1),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));let view=70
-let scale=Math.min(1.2,ceiling())
+let scale=Math.min(LITE?1.6:1.2,ceiling())
 onresize=()=>{r.setPixelRatio(Math.min(scale,ceiling()));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;view=wide();cam.fov=view;cam.updateProjectionMatrix()}
 onresize()
 r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
-scene.fog=new T.FogExp2(0xc3d6e7,.009)
+scene.fog=new T.FogExp2(0xa9c8ec,.006)
 let seed=138
 const rand=()=> (seed=seed*16807%2147483647)/2147483647,{sin,cos,PI,abs,hypot,exp}=Math
 function mesh(g,m,x=0,y=0,z=0,parent=scene){let a=new T.Mesh(g,m);a.position.set(x,y,z);parent.add(a);a.castShadow=a.receiveShadow=true;return a}
 const mat=color=>new T.MeshStandardMaterial({color}),box=(x,y,z,w,h,d,m,p)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,p)
-const sun=new T.DirectionalLight(0xffe4be,2.5)
-sun.position.set(-43,38,-46);sun.castShadow=true;sun.shadow.mapSize.setScalar(LITE?1024:2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,far:155});sun.shadow.normalBias=.035
-const ambient=new T.HemisphereLight(0xd2e5ff,0x9daabe,.95);scene.add(sun,ambient)
-let sky=mesh(new T.SphereGeometry(700,48,32),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 v;void main(){vec3 d=normalize(v);float a=max(dot(d,normalize(vec3(-.65,.32,-1.))),0.);vec3 c=mix(vec3(.85,.9,1.),vec3(.075,.24,.47),smoothstep(-.08,.68,d.y));gl_FragColor=vec4(c+vec3(1.,.73,.39)*(.6*pow(a,12.)+1.5*pow(a,450.)+4.*pow(a,4000.)),1.);
-#include <colorspace_fragment>
-}`}))
+const SUNNY=5.6,SKYLIGHT=1.0,BOUNCE=.86
+const sun=new T.DirectionalLight(0xffdcb4,SUNNY)
+sun.position.copy(SUN_DIR).multiplyScalar(76);sun.castShadow=true;sun.shadow.mapSize.setScalar(LITE?1024:2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,far:155});sun.shadow.normalBias=.035
+const ambient=new T.HemisphereLight(0xb4d0ff,0xb4bfd2,SKYLIGHT);scene.add(sun,ambient)
+let sky=mesh(new T.SphereGeometry(700,48,32),skyMaterial());sky.renderOrder=1 // last, so clouds are only worked out where they show
 sky.castShadow=false
 {// Image based light from our own sky above bright snow, for believable cloth, hair and skin.
- const room=new T.Scene(),dome=new T.Mesh(sky.geometry,sky.material),snowy=new T.Mesh(new T.CircleGeometry(300,48).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xaebfd4}));snowy.position.y=-2;room.add(dome,snowy)
- const pm=new T.PMREMGenerator(r);scene.environment=pm.fromScene(room,.02,.1,400).texture;scene.environmentIntensity=.62;pm.dispose()
+ const room=new T.Scene(),dome=new T.Mesh(sky.geometry,skyMaterial(false)),snowy=new T.Mesh(new T.CircleGeometry(300,48).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xb4c4da}));snowy.position.y=-2;room.add(dome,snowy)
+ const pm=new T.PMREMGenerator(r);scene.environment=pm.fromScene(room,.02,.1,400).texture;scene.environmentIntensity=BOUNCE;pm.dispose()
 }
 function texture(n,draw){let c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
 T.Cache.enabled=true;const loader=new T.TextureLoader(),scans=[]
@@ -49,7 +55,7 @@ function surface(name,count,strength){
 let snow=surface('snow_02',24,.82),white=mat(0xe0ebfa)
 snow.onBeforeCompile=shader=>{
  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
- diffuseColor.rgb=mix(vec3(.51,.59,.68),diffuseColor.rgb, .52);`)
+ diffuseColor.rgb=vec3(.86,.885,.92)*clamp(1.+(dot(diffuseColor.rgb,vec3(.333))/.385-1.)*.85,.72,1.12);`)
 }
 const pond=(x,z)=>hypot((x+9)/9,z/10),deep=(x,z)=>hypot((x-6)/6,(z-5)/9),hill=z=>12*T.MathUtils.smoothstep(-z,1,35)
 const valleyLand=(x,z)=>hill(z)*exp(-Math.pow((x-14)/13,4))+.48*clamp((1-deep(x,z))*5,0,1)+(.085*sin(x*1.4+sin(z))+.06*cos(z*2+x)+.12*sin(x*.6+z*.5))*clamp((pond(x,z)-1)*5,0,1)*clamp(abs(x-14)/5,0,1)-.15*clamp((1.04-pond(x,z))*14,0,1)
@@ -59,12 +65,12 @@ let runs=null
 function ground(size,n,fn,m){let g=new T.PlaneGeometry(size,size,n,n).rotateX(-PI/2),v=g.attributes.position;for(let i=0;i<v.count;i++)v.setY(i,fn(v.getX(i),v.getZ(i)));g.computeVertexNormals();return mesh(g,m)}
 const valley=ground(110,300,height,snow);valley.castShadow=false
 function noise(x,z){let i=Math.floor(x),j=Math.floor(z),f=(a,b)=>{let v=sin(a*43.1+b*77.5)*43567;return v-Math.floor(v)},l=T.MathUtils.lerp;return l(l(f(i,j),f(i+1,j),x-i),l(f(i,j+1),f(i+1,j+1),x-i),z-j)}
-let peaks=ground(360,340,(x,z)=>{let h=0;for(let s=55;s>.6;s*=.52)h+=s*abs(noise(x/s,z/s)-.5)*1.85;return -3+clamp((hypot(x,z)-42)/46,0,1)*(h+8)-9*(1-T.MathUtils.smoothstep(reach(0,x,z),24,38))},new T.MeshStandardMaterial({vertexColors:true,flatShading:true}))
-let normals=peaks.geometry.attributes.normal,colors=[]
-for(let i=0;i<normals.count;i++)colors.push(...new T.Color(normals.getY(i)>.68+rand()*.15?0xe8f1ff:0x364357).toArray())
-peaks.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));peaks.castShadow=false
+const peakLand=(x,z)=>{let h=0;for(let s=55;s>.6;s*=.52)h+=s*abs(noise(x/s,z/s)-.5)*1.85;return -3+clamp((hypot(x,z)-42)/46,0,1)*(h+8)-9*(1-T.MathUtils.smoothstep(reach(0,x,z),24,38))}
+const crags=rockface();let peaks=ground(360,340,peakLand,crags)
+for(let i=0;i<peaks.geometry.attributes.position.count;i++)rand() // the trees below depend on this many draws
+peaks.castShadow=false
 const iceMap=scan('Ice003_2K-JPG_Color',3,true)
-const iceMaterial=new T.MeshStandardMaterial({map:iceMap,color:0x91c7e6,normalMap:scan('Ice003_2K-JPG_NormalGL',3),normalScale:new T.Vector2(.32,.32),roughnessMap:scan('Ice003_2K-JPG_Roughness',3),roughness:.48})
+const iceMaterial=pondIce(new T.MeshStandardMaterial({map:iceMap,color:0x91c7e6,normalMap:scan('Ice003_2K-JPG_NormalGL',3),normalScale:new T.Vector2(.32,.32),roughnessMap:scan('Ice003_2K-JPG_Roughness',3),roughness:.48}))
 let lake=mesh(new T.CircleGeometry(1,100).rotateX(-PI/2),iceMaterial,-9,-.055,0);lake.scale.set(9,1,10);lake.castShadow=false
 // Painted once by textures.cjs. Each picture used up part of the random sequence, so it is
 // skipped ahead by the same amount and every tree keeps its place.
@@ -74,7 +80,7 @@ function fir(i){seed=FIR_SEEDS[i];const t=loader.load(MATERIALS['fir'+i],()=>r.s
 const corridor=(x,z)=>x>17&&x<46&&abs(z-18.6)<2.1||reach(0,x,z)<21
 let trees=[],firArt=[]
 for(let i=0;i<4;i++){
-let map=fir(i),m=new T.MeshBasicMaterial({map,alphaTest:.42,side:T.DoubleSide});firArt.push([map,m])
+let map=fir(i),m=cardLight(new T.MeshBasicMaterial({map,alphaTest:.42,side:T.DoubleSide}));firArt.push([map,m])
 let batch=new T.InstancedMesh(new T.PlaneGeometry(),m,400),obj=new T.Object3D()
 batch.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.45,side:T.DoubleSide});batch.castShadow=true;scene.add(batch)
 map.repeat.x=.56;map.offset.x=.22;let count=0
@@ -87,7 +93,7 @@ for(let a of [0,PI/2]){obj.position.set(x,height(x,z)+h*.48-.2,z);obj.rotation.y
 }
 batch.count=count
 }
-let wood=surface('weathered_brown_planks',1,.9),trim=mat(0x321f19),glow=new T.MeshBasicMaterial({color:0xffcf72})
+let wood=surface('weathered_brown_planks',1,.9),trim=mat(0x321f19),glow=new T.MeshBasicMaterial();glow.color.setRGB(3.4,1.55,.42)
 wood.color.set(0xcb9774);for(const tex of [wood.map,wood.normalMap,wood.roughnessMap])tex.repeat.set(3,.09)
 for(let i=0;i<17;i++)box(-10,i*.23-.4,-15,8,.215,5,wood)
 for(let s of [-1,1]){
@@ -136,6 +142,7 @@ const field=snowfield(r,scene,snow)
 field.land('valley',valley,110,110,300,300,-55,-55);field.use('valley')
 const PACK=.034           // how far a boot sinks into settled snow
 function stamp(x,z,angle){
+ sound.step(indoors()||porch(x,z)?'wood':pond(x,z)<1.02?'ice':deep(x,z)<.97?'deep':'snow',.55+.45*Math.min(1,hypot(vx,vz)/3.7))
  if(indoors())return
  if(pond(x,z)<1.02||porch(x,z))return
  if(deep(x,z)<.97){const s=sin(angle),c=cos(angle);field.press(x+s*.1,z+c*.1,x-s*.08,z-c*.08,.085,.075,.30,{edge:.05,rim:.05,pile:.32,cap:.085,dirX:-s,dirZ:-c});return}
@@ -182,7 +189,7 @@ function travel(p){if(between||ride)return;between=1;veil.textContent=p.to===4?'
 const moved3=new T.Vector3()
 function cross({to,move:[dx,dy,dz]}){
  const d=moved3.set(dx,dy,dz);runs.enter(to,[dx,dy,dz]);field.carry(dx,dz);x+=dx;z+=dz;eye+=dy;hipHeight+=dy;cam.position.add(d);cam.updateMatrixWorld();fall.userData.previous?.add(d);field.follow(x,z)
- pose.shift(d);play.cross(to,d);spray.shift(d);trees=runs.trees()||valleyTrees;wild.enter(to);choice=RUNS[to]&&runs.unlocked(to)?to:choice;flight.enter(roosts(),runs.scenery().seats||valleySeats,x,z,d)
+ pose.shift(d);play.cross(to,d);spray.shift(d);air.shift(d);trees=runs.trees()||valleyTrees;wild.enter(to);choice=RUNS[to]&&runs.unlocked(to)?to:choice;flight.enter(roosts(),runs.scenery().seats||valleySeats,x,z,d)
  if(to===5&&runs.discover()){choice=5;toast('🎉 You discovered Moose Mountain! The wildest ride of them all is yours',9)}show()
 }
 // Gets the next area ready, a few milliseconds a frame, while the child walks towards it.
@@ -225,7 +232,7 @@ function* stage(to){
  }
 }
 // Indoors the sun is a narrow beam through the windows and the lamps and fire do the rest.
-let inside=false;function daylight(on){const c=sun.shadow.camera,k=on?7:50;Object.assign(c,{left:-k,right:k,top:k,bottom:-k});c.updateProjectionMatrix();sun.shadow.normalBias=on?.012:.035;sky.visible=fall.visible=field.patch.visible=!on;sun.intensity=on?3.2:2.5;ambient.intensity=on?.62:.95;scene.environmentIntensity=on?.30:.62;r.shadowMap.autoUpdate=on;r.shadowMap.needsUpdate=true;contact.material.opacity=.64;if(on){sun.position.set(2200-7,9.5,14);sun.target.position.set(2200,.4,1);sun.target.updateMatrixWorld()}}
+const DAY=.84;film.exposure=DAY;let inside=false;function daylight(on){film.exposure=on?1.12:DAY;film.warm=on?.25:0;const c=sun.shadow.camera,k=on?7:50;Object.assign(c,{left:-k,right:k,top:k,bottom:-k});c.updateProjectionMatrix();sun.shadow.normalBias=on?.012:.035;sky.visible=fall.visible=field.patch.visible=!on;sun.intensity=on?5:SUNNY;ambient.intensity=on?1.05:SKYLIGHT;scene.environmentIntensity=on?.30:BOUNCE;r.shadowMap.autoUpdate=on;r.shadowMap.needsUpdate=true;contact.material.opacity=.64;if(on){sun.position.set(2200-7,9.5,14);sun.target.position.set(2200,.4,1);sun.target.updateMatrixWorld()}}
 function lighting(){const on=indoors();if(on===inside)return;inside=on;daylight(on);if(on){const p=pose.state.model==='rigged'&&pose.rigged().pack,room=den();if(p){p.wear(false);p.prop.position.set(...room.peg);p.prop.rotation.set(0,PI,0)}room.reset()}else{const p=pose.state.model==='rigged'&&pose.rigged().pack;p?.wear(true)}}
 // A look through the doorway: the other area, lit its own way, without the child in it. It is drawn on the
 // screen just before the ordinary picture and copied, so it needs no shaders beyond those in use.
@@ -251,10 +258,10 @@ function board(){if(!ride&&atTop()){if(!runs.unlocked(runs.current))return visit
 // Go to the top of a hill, if it has been opened.
 function visit(i){if(ride||i===5&&!runs.unlocked(5))return;if(!runs.unlocked(i)){const left=NEEDED-runs.rides()[i-1];toast(left>0&&runs.unlocked(i-1)?`${RUNS[i].name} opens after ${left} more ride${left===1?'':'s'} down ${RUNS[i-1].name}`:`Open ${RUNS[i-1].name} first`);return}choice=i;reset(true);show()}
 btn.onclick=()=>{if(ride)return;if(atTop())board();else visit(choice);btn.blur()}
-onkeydown=e=>{if(album.open){if(e.code==='Escape'||e.code==='KeyV')album.show(false);return}if(e.code==='KeyV'&&!ride&&!e.repeat){keys={};album.show(true);return}if(e.code==='KeyP'&&!e.repeat)looking=!looking;if(e.code==='Digit4'&&!e.repeat)toForest();if(e.code==='Digit5'&&!e.repeat)toCabin();if(e.code==='Digit6'&&!e.repeat)visit(5);keys[e.code]=true;if(e.code==='KeyR')reset();const n=/^(Digit|Numpad)([123])$/.exec(e.code);if(n&&!e.repeat)visit(n[2]-1);if(!e.repeat){if(e.code==='KeyG')snowy('angel');if(e.code==='KeyQ')snowy('ballKey');if(e.code==='KeyC')snowy('rollKey')}if((e.code==='Space'||e.code==='KeyE')&&!e.repeat)primary()}
+onkeydown=e=>{if(album.open){if(e.code==='Escape'||e.code==='KeyV')album.show(false);return}if(e.code==='KeyV'&&!ride&&!e.repeat){keys={};album.show(true);return}if(e.code==='KeyP'&&!e.repeat)looking=!looking;if(e.code==='KeyM'&&!e.repeat)mute();if(e.code==='Digit4'&&!e.repeat)toForest();if(e.code==='Digit5'&&!e.repeat)toCabin();if(e.code==='Digit6'&&!e.repeat)visit(5);keys[e.code]=true;if(e.code==='KeyR')reset();const n=/^(Digit|Numpad)([123])$/.exec(e.code);if(n&&!e.repeat)visit(n[2]-1);if(!e.repeat){if(e.code==='KeyG')snowy('angel');if(e.code==='KeyQ')snowy('ballKey');if(e.code==='KeyC')snowy('rollKey')}if((e.code==='Space'||e.code==='KeyE')&&!e.repeat)primary()}
 // One button does whatever makes sense here: ride, build or decorate.
 const snowy=k=>{if(!indoors())play[k]()}
-function primary(){if(ride||stuck)return;if(peek>.5)return album.take();if(indoors())return den().use(x,z,toast);if(!play.context())board()}
+function primary(){if(ride||stuck)return;if(peek>.5)return snapshot();if(indoors())return den().use(x,z,toast);if(!play.context())board()}
 onkeyup=e=>keys[e.code]=false
 onblur=()=>{keys={};drag={};thumb(null)}
 // index.html decides whether this is a touch device and which bundle to load.
@@ -266,8 +273,8 @@ canvas.onpointerdown=e=>{moved=false;canvas.setPointerCapture(e.pointerId);const
 canvas.onpointermove=e=>{let p=drag[e.pointerId];if(!p)return
 if(p.move){const ux=(e.clientX-p.x)/REACH,uy=(p.y-e.clientY)/REACH,l=Math.hypot(ux,uy),k=l<.12?0:1/Math.max(1,l);p.dx=ux*k;p.dy=uy*k;p.run=l>1.45;thumb(p)}
 else if(!ride){if(hypot(e.clientX-p.x,e.clientY-p.y)>2)moved=true;const slow=1-.62*peek;yaw-=(e.clientX-p.x)*.005*slow;pitch=clamp(pitch-(e.clientY-p.y)*.005*slow,-1.05,.28);p.x=e.clientX;p.y=e.clientY}}
-canvas.onclick=e=>{if(peek>.8&&!touch&&!moved)album.take()}
-let moved=false
+canvas.onclick=e=>{if(peek>.8&&!touch&&!moved)snapshot()}
+let moved=false;const snapshot=()=>{sound.shutter();return album.take()}
 canvas.onpointerup=canvas.onpointercancel=e=>{if(drag[e.pointerId]?.move)thumb(null);delete drag[e.pointerId]}
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
@@ -276,7 +283,7 @@ reflection.rotation.x=-PI/2
 reflection.scale.set(9,10,1)
 reflection.position.set(-9,-.053,0)
 reflection.material.transparent=true
-reflection.material.fragmentShader=reflection.material.fragmentShader.replace('color ), 1.0','color ), 0.35')
+pondMirror(reflection.material)
 scene.add(reflection)
 const mirrored=reflection.onBeforeRender;reflection.onBeforeRender=function(...a){const p=door.views[0].plane,v=p.visible;p.visible=false;mirrored.apply(this,a);p.visible=v}
 r.shadowMap.autoUpdate=false
@@ -307,7 +314,7 @@ function tune(dt){
  const fps=frames/elapsed
  stable=fps>57?stable+1:0
  let next=scale
- if(fps<49)next=Math.max(.65,scale*.87)
+ if(fps<49){if(scale<=.86&&film.level>0)film.level--;else next=Math.max(.65,scale*.87)}
  else if(stable>=3){next=Math.min(ceiling(),scale+.08);stable=0}
  if(next!==scale){scale=next;onresize()}
  frames=elapsed=0
@@ -319,6 +326,7 @@ function show(){RUNS.forEach((run,i)=>{const b=places[i],open=runs.unlocked(i);b
 {const b=document.createElement('button');b.innerHTML='<i>4</i>Forest trail<em>walk</em>';b.dataset.open=true;b.onclick=()=>{toForest();b.blur();document.documentElement.classList.remove('open')};menu.append(b)}
 {const b=document.createElement('button');b.innerHTML='<i>5</i>Cosy cabin<em>warm</em>';b.dataset.open=true;b.onclick=()=>{toCabin();b.blur();document.documentElement.classList.remove('open')};menu.append(b)}
 menu.append(places[5])
+const hush=document.createElement('button');hush.dataset.open=true;const mute=(flip=true)=>{const on=flip?sound.toggle():sound.on;hush.innerHTML=`<i>${touch?(on?'🔊':'🔇'):'M'}</i>Sound<em>${on?'on':'off'}</em>`;hush.setAttribute('aria-pressed',String(false));hush.setAttribute('aria-label','Sound '+(on?'on':'off'))};hush.onclick=()=>{mute();hush.blur()};mute(false);menu.insertBefore(hush,places[5])
 function toast(text,hold=4.2){note.textContent=text;note.className='on';clearTimeout(noteTimer);noteTimer=setTimeout(()=>note.className='',hold*1000)}
 const contact=mesh(new T.PlaneGeometry(1.15,.86).rotateX(-PI/2),new T.MeshBasicMaterial({map:flake,color:0x15273a,transparent:true,opacity:.64,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
 contact.castShadow=false
@@ -326,7 +334,7 @@ const aim=[0,0];let shift=null,shiftX=0,shiftZ=0;let peek=0,zoom=1,jolt=0,lean=0
 reset()
 let last=performance.now()
 const up=new T.Vector3(0,1,0)
-let looking=false,inView=true,followed=null,framed=null,zoomed=24
+let rush=0,looking=false,inView=true,followed=null,framed=null,zoomed=24
 // Behind a trunk or over a rise there is nothing to photograph.
 function hidden(b,d){const c=cam.position,ux=(b.x-c.x)/d,uz=(b.z-c.z)/d;for(let s=2;s<d-.8;s+=1.5)if(height(c.x+ux*s,c.z+uz*s)>c.y+(b.y+b.size*.2-c.y)*s/d)return true;for(const [u,v,h] of trees){const s=(u-c.x)*ux+(v-c.z)*uz;if(s>.6&&s<d-.4&&h>3&&abs((u-c.x)*uz-(v-c.z)*ux)<.10+.012*h)return true}return false}
 function bodyInView(v){if(v===inView)return;inView=v;pose.root().traverse(o=>v?o.layers.enable(0):o.layers.disable(0))}
@@ -338,9 +346,11 @@ function firs(group,sites,height){
  b.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.45,side:T.DoubleSide})
  let n=0;mine.forEach(([x,z,h])=>{for(const a of [0,PI/2]){o.position.set(x,height(x,z)+h*.48-.3,z);o.rotation.y=a+x;o.scale.set(h*.56,h,1);o.updateMatrix();b.setMatrixAt(n++,o.matrix)}});group.add(b)})
 }
-runs=createRuns({scene,snow,field,sun,valleyHeight,valleyGroup,firs,noise,mesh,mat,texture,surface,flake})
+// Forest climbing the lower slopes of the mountains, which also gives them their size.
+{let s=4177;const q=()=>(s=s*16807%2147483647)/2147483647,sites=[];for(let i=0;sites.length<(LITE?420:1100)&&i<40000;i++){const a=q()*6.2832,d=60+q()*62,u=cos(a)*d,v=sin(a)*d,y=peakLand(u,v);if(y<-1||y>27+8*q()||reach(0,u,v)<40)continue;if(hypot(peakLand(u+1.5,v)-y,peakLand(u,v+1.5)-y)>2.1||noise(u*.07,v*.07)<.30+y*.010)continue;sites.push([u,v,6+q()*7])}firs(valleyGroup,sites,peakLand)}
+runs=createRuns({crags,scene,snow,field,sun,valleyHeight,valleyGroup,firs,noise,mesh,mat,texture,surface,flake})
 trees.push(...runs.lanes.trees(0));runs.enter(0)
-const valleyTrees=trees,spray=powderSpray(scene,flake,(a,b)=>sample.cover(a,b)-.05),body=moves({spray,cover:(a,b)=>sample.cover(a,b)}),sled={x:0,z:0,y:0,vx:0,vz:0,vy:0,last:0,air:false,time:0,hit:0},tilt=new T.Vector3(0,1,0)
+const valleyTrees=trees,spray=powderSpray(scene,flake,(a,b)=>sample.cover(a,b)-.05),body=moves({spray,cover:(a,b)=>sample.cover(a,b)}),air=weather(scene,valleyGroup,{height:valleyHeight}),sled={x:0,z:0,y:0,vx:0,vz:0,vy:0,last:0,air:false,time:0,hit:0},tilt=new T.Vector3(0,1,0)
 let choice=0
 const TUBE=.76              // child sized: about 1.1 m across
 // Open, gentle ground only: no pond, drifts, chalet, trees or hillside.
@@ -373,7 +383,9 @@ function roosts(){
 const settleBirds=()=>flight.enter(runs.current===4?[]:roosts(),runs.current===4?[]:runs.scenery().seats||valleySeats,x,z)
 play=snowPlay(scene,{field,spray,rigged:()=>pose.state.model==='rigged'?pose.rigged():null,height,pond,deep:(u,v)=>runs.current?9:deep(u,v),trees:()=>trees,cabin:[4.05,2.65,3.1],noise,toast,shadows:()=>r.shadowMap.needsUpdate=true,startle:(u,v)=>wild.startle(u,v)})
 settleBirds()
-let doing={},held=0
+let doing={},held=0;const mouth=new T.Vector3(),skipBreath=false
+// The help along the bottom steps back once the child is busy playing.
+let busyFor=0;function quietly(dt){busyFor=hypot(vx,vz)>.3||ride?Math.min(9,busyFor+dt):Math.max(0,busyFor-dt*.6);document.body.classList.toggle('calm',busyFor>6||peek>.4)}
 // Round buttons for mouse and touch.
 const tools=document.querySelector('#tools'),toolList=[[touch?'👼':'G','Snow angel',()=>play.angel()],[touch?'❄️':'Q','Snowball',()=>play.ballKey()],[touch?'⛄':'C','Roll snow',()=>play.rollKey()],[touch?'📷':'F','Look closer',()=>looking=!looking],[touch?'🖼️':'V','Photo album',()=>{keys={};album.show(true)}]].map(([k,name,run])=>{const b=document.createElement('button');b.innerHTML=`<i>${k}</i><span>${name}</span>`;b.onclick=()=>{run();b.blur()};tools.append(b);return b})
 function labels(){const q=play.mode,set=(i,t)=>{const s=toolList[i].lastChild;if(s.textContent!==t)s.textContent=t};set(1,q==='hold'?'Throw':q==='roll'&&play.ball?.r<.13?'Pick up':'Snowball');set(2,q==='roll'?'Let go':'Roll snow');set(3,looking?'Put away':touch?'Camera':'Camera');tools.hidden=ride||stuck;for(let i=0;i<3;i++)toolList[i].hidden=indoors()}
@@ -396,7 +408,7 @@ own=pose.state.model==='rigged'?body.update(dt,{x,z,y:sled.y,angle:pose.rigged()
 const px=x,pz=z,event=runs.slide(sled,dt,a);({x,z,vx,vz}=sled)
 const pace=hypot(vx,vz),to=Math.atan2(-vx,-vz);yaw+=Math.atan2(sin(to-yaw),cos(to-yaw))*(1-exp(-dt*(runs.current?3.6:2)));pitch=T.MathUtils.damp(pitch,-.17-Math.atan((height(x,z)-height(x+vx/pace*3,z+vz/pace*3))/3)*.85,5,dt)
 if(!sled.air)field.press(px,pz,x,z,.30,.30,.045,{edge:.13,rim:.09,pile:.45,cap:.05})
-if(event==='land'){spray.burst(x,sled.y+.05,z,vx*.35,1.2+1.6*sled.hit,vz*.35,26+Math.round(44*sled.hit),1.6);jolt=.10*sled.hit+.02}
+if(event==='land'){sound.land(sled.hit);spray.burst(x,sled.y+.05,z,vx*.35,1.2+1.6*sled.hit,vz*.35,26+Math.round(44*sled.hit),1.6);jolt=.10*sled.hit+.02}
 else if(event==='wall'&&pace>4)spray.burst(x,sled.y+.1,z,vx*.4,1.5,vz*.4,3,1.1)
 else if(!sled.air&&abs(a)>.3&&pace>5)spray.burst(x+cos(yaw)*a*.5,sled.y+.03,z-sin(yaw)*a*.5,vx*.35+cos(yaw)*a*1.2,.9,vz*.35-sin(yaw)*a*1.2,2,.5)
 if(sled.done){ride=false;body.leave({x,z,vx,vz});parked=[x,z,Math.atan2(-vx,-vz)];const s=2/Math.max(1,pace);vx*=s;vz*=s;pitch=-.16;const opened=runs.finish(),n=runs.rides()[runs.current];toast(runs.demo?'What a ride!':opened?`🎉 ${opened.name} is open! ${touch?'Find it in the menu':'Press '+(RUNS.indexOf(opened)+1)+' to go there'}`:n<NEEDED&&runs.current<2?`Ride ${n} of ${NEEDED} on ${runs.run.name}`:`What a ride! ${n} so far`);show()}
@@ -478,7 +490,7 @@ if(peek>.002){
  cam.rotation.set(pitch+aim[1]*peek,yaw+aim[0]*peek,0,'YXZ');framed=best?{...best[3],far:best[4]}:null
 }else aim[0]=aim[1]=0
 album.view(peek>.5&&!ride,framed);if(peek<.05)close=1
-const tight=clamp(framed?2.3*Math.atan2(framed.size,framed.far)*180/PI:24,framed?.small?5:8,24)*close;zoomed=T.MathUtils.damp(zoomed,clamp(tight,4.5,38),3,dt);const fov=view-(view-zoomed)*peek;if(abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
+const tight=clamp(framed?2.3*Math.atan2(framed.size,framed.far)*180/PI:24,framed?.small?5:8,24)*close;zoomed=T.MathUtils.damp(zoomed,clamp(tight,4.5,38),3,dt);rush=T.MathUtils.damp(rush,ride?clamp((hypot(vx,vz)-6)/18,0,1)*11:0,2.2,dt);const fov=view+rush-(view-zoomed)*peek;if(abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
 contact.visible&&=!indoors();{const s=runs.run.start;if(parked&&hypot(parked[0]-x,parked[1]-z)>16)parked=null;const tx=ride?x:parked?parked[0]:s[0]+(atTop()&&!ride?.95:0),tz=ride?z:parked?parked[1]:s[1]+1
 tube.visible=!!RUNS[runs.current];tube.position.set(tx,(ride?floor:height(tx,tz))+TUBE*.21-jolt*.5,tz);tube.scale.set(TUBE*(1+jolt),TUBE*(1-jolt*2.2),TUBE*(1+jolt))
 tube.quaternion.setFromUnitVectors(up,ride?tilt:up);if(ride||parked)tube.rotateY(ride?Math.atan2(-vx,-vz):parked[2])}
@@ -487,7 +499,9 @@ reflection.visible=!runs.current&&(!LITE||pond(x,z)<2.4)
 if(!indoors()&&!between)scene.fog.density=ride?runs.run.fog:mist(runs.current,x,z,runs.run.fog)
 sky.position.copy(cam.position);runs.shadows(x,z,r)
 if(!fall.userData.previous)fall.userData.previous=cam.position.clone();const delta=fall.userData.previous.sub(cam.position);fall.position.copy(cam.position);for(let i=1;i<arr.length;i+=3){for(let j=-1;j<=1;j++)arr[i+j]=T.MathUtils.euclideanModulo(arr[i+j]+delta.getComponent(j+1)+16,32)-16;arr[i]-=dt*(.65+i%7*.13);if(arr[i]<-16)arr[i]+=32;arr[i-1]+=dt*sin(t*.001+i)*.23}fall.userData.previous.copy(cam.position);flakes.attributes.position.needsUpdate=true
-if(!indoors()){field.flush();shade(shadeAt.set(x,floor+.55,z))}if(between<2)r.render(scene,cam);if(album.pending)album.pending();requestAnimationFrame(frame)
+if(!indoors()){field.flush();shade(shadeAt.set(x,floor+.55,z))}skyTime.value=t*.001;if(!skipBreath){const g=pose.state.model==='rigged'&&pose.rigged(),b=g?.rig?.bones?.head;if(b)b.getWorldPosition(mouth);air.update(dt,t,{valley:!runs.current,head:b&&peek<.3?mouth:null,forward:shadeAt.set(-sin(g?.angle||0),0,-cos(g?.angle||0)),effort:hypot(vx,vz)>2.4,cold:!indoors(),scale:r.domElement.height/2/Math.tan(cam.fov*PI/360)})}
+sound.update(dt,{speed:hypot(vx,vz),ride,air:sled.air,ice,indoors:indoors(),carve:lean,wild:!between});quietly(dt)
+if(between<2){r.info.reset();film.render(scene,cam,{focus:framed?.far||14,blur:clamp(peek*1.3-.3,0,1)*(framed?1:.5),time:t*.001,indoors:indoors()})}if(album.pending)album.pending();requestAnimationFrame(frame)
 }
 show()
 if(touch)toast('Left thumb moves. Push further to run. Right thumb looks around.')
@@ -552,5 +566,5 @@ if(tour)started.then(()=>{
 })
 
 // Read-only hooks for the automated checks, plus direct placement when ?debug is present.
-window.frostpine={way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
+window.frostpine={film,sound,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
  ...(new URLSearchParams(location.search).has('debug')?{place(nx,nz,ny=0,np=-.18){reset();x=nx;z=nz;yaw=ny;pitch=np;eye=height(x,z)+1.19},stand(nx,nz,ny=yaw){x=nx;z=nz;yaw=ny;vx=vz=0},look(ny,np=pitch){yaw=ny;pitch=np},cam,zoom(v){zoom=v}}:{})}

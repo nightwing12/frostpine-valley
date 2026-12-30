@@ -5,7 +5,7 @@ import {batch,forest} from './models.js'
 import {reach,way} from './links.js'
 const {sin,cos,PI,abs,hypot,min,max,sqrt}=Math,{clamp,smoothstep}=T.MathUtils
 const OX=1700
-export const WOODS={id:'woods',name:'Forest trail',top:'Forest trail',ox:OX,w:124,z0:-134,z1:134,box:[OX-53,OX+53,-94,94],cell:.4,start:[OX,9999],drop:0,half:0,finish:9999,fog:.0105,trail:true,kicks:[],cx:()=>OX}
+export const WOODS={id:'woods',name:'Forest trail',top:'Forest trail',ox:OX,w:124,z0:-134,z1:134,box:[OX-53,OX+53,-94,94],cell:.4,start:[OX,9999],drop:0,half:0,finish:9999,fog:.0085,trail:true,kicks:[],cx:()=>OX}
 const LINES=[[[0,104],[0,88],[-7,70],[4,52],[10,36],[2,20],[0,8]],[[0,8],[-14,-4],[-22,-22],[-16,-42],[-30,-60],[-38,-80],[-40,-104]],[[0,8],[13,-6],[18,-24],[32,-38],[26,-58],[36,-78],[40,-104]]]
 export const PATHS=LINES.map(l=>new T.CatmullRomCurve3(l.map(([x,z])=>new T.Vector3(OX+x,0,z))).getSpacedPoints(150).map(p=>[p.x,p.z])),FORK=[OX,8]
 const flat=PATHS.flat()
