@@ -2,6 +2,7 @@
 // into their own mountainsides (offset along X) and are only built when first visited.
 import * as T from 'three'
 import {batch,forest} from './models.js'
+import {GLOBAL} from './look.js'
 import {WOODS,woodsLand,plantWoods,offTrail,sign,snag} from './woods.js'
 import {deep,heap} from './drifts.js'
 import {CABIN,furnish} from './cabin.js'
@@ -141,7 +142,7 @@ export function createRuns({crags,scene,snow,field,sun,valleyHeight,valleyGroup,
  function enter(i,move=null){
   prepare(i)
   if(i!==current||!field.active){built.forEach((b,k)=>{if(b)b.group.visible=k===i});links.show(i);field.use(i?AREAS[i].id:'valley',!!move);field.active=true;current=i;scene.fog.density=AREAS[i].fog
-   if(move&&!isNaN(light.x)&&i){light.add(home0.set(...move));sun.position.copy(light).add(home);sun.target.position.copy(light);sun.target.updateMatrixWorld();changed=true}else light.x=NaN}
+   if(move&&!isNaN(light.x)&&i){light.add(home0.set(...move));sun.position.add(home0);sun.target.position.add(home0);sun.target.updateMatrixWorld();changed=true}else light.x=NaN}
   return AREAS[i]
  }
  // The static shadow map is re-centred in coarse steps instead of being redrawn each frame.
@@ -149,9 +150,13 @@ export function createRuns({crags,scene,snow,field,sun,valleyHeight,valleyGroup,
  function shadows(x,z,renderer){
   if(changed){changed=false;renderer.shadowMap.needsUpdate=true}
   if(current===5)for(const [o,at] of RUNS[5].parts)o.visible=abs(at-z-60)<(LITE?300:430)
-  if(!current){if(light.x!==0){light.set(0,0,0);sun.position.copy(home);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}return}
+  if(!current){if(light.x!==0){GLOBAL.uShadeFar.value.set(1e5,2e5);light.set(0,0,0);sun.position.copy(home);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}return}
   if(AREAS[current].indoor)return
-  if(!(hypot(x-light.x,z+14-light.z)<17)){light.set(x,height(x,z),z+14);sun.target.position.copy(light);sun.position.copy(light).add(home);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}
+  if(!(hypot(x-light.x,z+14-light.z)<17)){light.set(x,height(x,z),z+14);GLOBAL.uShadeFar.value.set(29,43);
+   // The map moves in whole texels, so the edges of standing shadows do not creep.
+   const c=sun.shadow.camera,step=(c.right-c.left)/sun.shadow.mapSize.x,to=home.clone().normalize(),side=new T.Vector3(0,1,0).cross(to).normalize(),rise=to.clone().cross(side);sun.target.position.copy(light);for(const v of [side,rise]){const d=light.dot(v);sun.target.position.addScaledVector(v,Math.round(d/step)*step-d)}
+   sun.position.copy(sun.target.position).addScaledVector(to,c.far-100)   // far enough back for a ridge high above to keep its shadow
+   ;sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}
  }
  const unlocked=i=>i===5?found:!!RUNS[i]&&(api.demo||i===0||rides[i-1]>=NEEDED&&unlocked(i-1))
  // True the first time only.

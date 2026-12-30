@@ -39,7 +39,7 @@ const rand=()=> (seed=seed*16807%2147483647)/2147483647,{sin,cos,PI,abs,hypot,ex
 function mesh(g,m,x=0,y=0,z=0,parent=scene){let a=new T.Mesh(g,m);a.position.set(x,y,z);parent.add(a);a.castShadow=a.receiveShadow=true;return a}
 const mat=color=>new T.MeshStandardMaterial({color}),box=(x,y,z,w,h,d,m,p)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,p)
 const sun=new T.DirectionalLight(0xffdcb4,5.6) // hours.js decides colour and strength
-sun.position.copy(SUN_DIR).multiplyScalar(76);sun.castShadow=true;sun.shadow.mapSize.setScalar(LITE?1024:2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,far:155});sun.shadow.normalBias=.035
+sun.position.copy(SUN_DIR).multiplyScalar(76);sun.castShadow=true;sun.shadow.mapSize.setScalar(LITE?1024:2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,far:430});sun.shadow.normalBias=.035
 const ambient=new T.HemisphereLight(0xb4d0ff,0xb4bfd2,1);scene.add(sun,ambient)
 let sky=mesh(new T.SphereGeometry(700,48,32),skyMaterial());sky.renderOrder=1 // last, so clouds are only worked out where they show
 sky.castShadow=false
@@ -352,7 +352,7 @@ function tune(dt){
  const fps=frames/elapsed
  stable=fps>57?stable+1:0
  let next=scale
- if(fps<49){if(scale<=.86&&film.level>0)film.level--;else next=Math.max(.65,scale*.87)}
+ if(fps<49){if(scale<=.86&&film.level>0&&!ride)film.level--;else next=Math.max(.65,scale*.87)}
  else if(stable>=3){next=Math.min(ceiling(),scale+.08);stable=0}
  if(next!==scale){scale=next;onresize()}
  frames=elapsed=0
