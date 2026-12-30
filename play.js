@@ -1,12 +1,13 @@
 // Things to do in the snow: angels, snowballs and snowmen.
 import * as T from 'three'
 import {mergeVertices,mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {debris} from './debris.js'
 import {ANGEL,TRACKS,HANDS,SCOOP,THROW,PLACE,LIFT,DECOR,PAT,DRESS,throwTwist,rollPose} from './acts.js'
 const {clamp,damp,lerp,smoothstep}=T.MathUtils,wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const HELD=.05,PACKED=.085,HEAVY=.13           // hand-sized, rolling start, too big to throw
 export const TIERS=[{min:.25,cap:.33,name:'bottom'},{min:.19,cap:.245,name:'middle'},{min:.14,cap:.18,name:'head'}]
 export const FACE=['carrot','eyes','smile','buttons','arms','hat']
-export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,noise,toast,shadows,flake,startle}){
+export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,noise,toast,shadows,flake,startle,sound={}}){
  let mode='none',clock=0,act=null,actClock=0,ball=null,men=[],flying=[],splats=[],go=null,item=null,roll=0,area=0,announced='',view=null
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),UP=V(0,1,0),me={x:0,y:0,z:0,angle:0},F=V(),L=V(),hands={R:{p:V(),w:0,f:V(),n:V()},L:{p:V(),w:0,f:V(),n:V()}},packAt=V(),packTurn=new T.Quaternion(),tmp=V(),tmp2=V()
  const local=(x,y,z,out=V())=>out.set(me.x,me.y,me.z).addScaledVector(L,x).addScaledVector(UP,y).addScaledVector(F,z)
@@ -15,7 +16,7 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
  for(let i=0;i<lp.count;i++){const a=V().fromBufferAttribute(lp,i),n=noise(a.x*2.1+9,a.y*2.1+a.z*1.3)*.09+noise(a.z*5.3+3,a.x*4.7-a.y*3.1)*.045+noise(a.y*13+5,a.z*12+a.x*9)*.018;a.multiplyScalar(.93+n);lp.setXYZ(i,a.x,a.y,a.z)}
  lump.computeVertexNormals()
  const packed=new T.MeshStandardMaterial({color:0xe9f0fa,roughness:.93,envMapIntensity:1.05})
- packed.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vO;varying float vS;').replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vS=length(modelMatrix[0].xyz);')
+ packed.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vO;varying float vS;').replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vS=length(modelMatrix[0].xyz);\n#ifdef USE_INSTANCING\nvS*=length(instanceMatrix[0].xyz);\n#endif')
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
   uniform mat3 normalMatrix;varying vec3 vO;varying float vS;float hs(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.3);return fract((p.x+p.y)*p.z);}
   float grain(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -45,6 +46,16 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
  const tier=()=>TIERS[building()?.balls.length??0],capNow=()=>{const m=building();return m?Math.min(tier().cap,m.balls.at(-1).r*.78):TIERS[0].cap}
  const mine=()=>{let best=null,d=1.9;for(const m of inside()){const k=Math.hypot(m.x-me.x,m.z-me.z);if(m.balls.length===3&&m.face<FACE.length&&k<d){d=k;best=m}}return best}
 
+ const wreck=debris(scene,{snow:packed,noise,height,pond,field,spray,shadows,sound})
+ // The tube runs into whatever has been built or left in the lane. Returns how much snow it hit, 0 to 1.
+ function crash(s){
+  let hit=0;const near=(x,z,r)=>Math.hypot(x-s.x,z-s.z)<r+.50
+  for(let i=men.length;i--;){const m=men[i];if(m.area!==area||!near(m.x,m.z,m.balls[0].r*.8))continue;const top=m.balls.at(-1);if(s.y>top.mesh.position.y+top.r)continue;men.splice(i,1);wreck.smash(m.balls,m.group,s.vx,s.vz);hit=Math.max(hit,[.35,.7,1][m.balls.length-1])}
+  for(let i=loose.length;i--;){const b=loose[i];if(b.area!==area||!near(b.x,b.z,b.r*.8)||s.y>b.mesh.position.y+b.r)continue;loose.splice(i,1);wreck.smash([b],null,s.vx,s.vz);hit=Math.max(hit,Math.min(.35,b.r))}
+  if(hit)startle(s.x,s.z);return hit
+ }
+ // A finished snowman straight away, for the checks and the tour.
+ function build(x,z,angle=0){const m={area,x,z,balls:[],face:FACE.length,angle,group:null};let y=height(x,z);[.31,.235,.17].forEach((r,i)=>{const b={r,mesh:snowball(r),x,z,area};b.mesh.layers.disable(3);b.mesh.castShadow=true;y+=i?m.balls[i-1].r*.80+r*.76:r*.86;b.mesh.position.set(x,y,z);m.balls.push(b)});const g=parts(m);for(let f=0;f<4;f++){m.face=f;for(const e of pieces(m)){const o=e.make();o.position.copy(e.p);if(e.nose)o.quaternion.setFromUnitVectors(V(0,0,1),e.d);g.add(o)}}m.face=FACE.length;g.updateMatrixWorld(true);const ends=limbs(m);for(const [k,s] of [['R',1],['L',-1]]){const o=stick(s);o.position.copy(ends[k].p);o.quaternion.copy(ends[k].q);g.attach(o)}const c=crownPoint(m),h=topHat();h.position.copy(c.p);h.quaternion.copy(c.q);h.scale.setScalar(c.k);g.attach(h);men.push(m);shadows();return m}
  // ---- state changes ----
  function start(name){act=name;actClock=0}
  const busy=()=>!!act||!!go
@@ -115,13 +126,13 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
 
  function reset(index){
   area=index;go=null;act=null;view=null;if(ball&&mode==='hold')drop();if(ball){settle(ball);loose.push(ball);ball=null}mode='none';item?.removeFromParent();item=null;rigged()?.pack?.wear(true)
-  for(const m of men){for(const b of m.balls)b.mesh.visible=m.area===index;if(m.group)m.group.visible=m.area===index}for(const b of loose)b.mesh.visible=b.area===index;for(const s of splats)s.visible=s.area===index
+  for(const m of men){for(const b of m.balls)b.mesh.visible=m.area===index;if(m.group)m.group.visible=m.area===index}for(const b of loose)b.mesh.visible=b.area===index;for(const s of splats)s.visible=s.area===index;wreck.enter(index)
   shadows()
  }
  // Walking into the next area with a snowball in hand, or in front of you.
  function cross(index,d){
   const mine=ball;for(const b of mine?[mine,...flying]:flying){b.x+=d.x;b.z+=d.z;b.mesh.position.add(d);b.area=index}area=index
-  for(const m of men){for(const b of m.balls)b.mesh.visible=m.area===index;if(m.group)m.group.visible=m.area===index}for(const b of loose)b.mesh.visible=b.area===index;for(const s of splats)s.visible=s.area===index
+  for(const m of men){for(const b of m.balls)b.mesh.visible=m.area===index;if(m.group)m.group.visible=m.area===index}for(const b of loose)b.mesh.visible=b.area===index;for(const s of splats)s.visible=s.area===index;wreck.enter(index,d)
  }
  function drop(){ball.mesh.removeFromParent();ball=null;mode='none'}
 
@@ -260,5 +271,5 @@ export function snowPlay(scene,{field,spray,rigged,height,pond,deep,trees,cabin,
   const u=(actClock-ANGEL.sweepFrom)/ANGEL.sweep;if(u>0&&u<ANGEL.count&&Math.random()<.5){const k=Math.random()<.5?'L':'R',p=at('hand'+k),v=Math.sin(2*Math.PI*u)*(k==='L'?1:-1);spray.burst(p.x,height(p.x,p.z)+.02,p.z,L.x*v*.5-F.x*Math.abs(v)*.4,.4*Math.abs(v),L.z*v*.5-F.z*Math.abs(v)*.4,1,.25)}
  }
  function warm(){const group=new T.Group(),pack=rigged()?.pack;group.add(new T.Mesh(lump,packed),carrot(),coal(),stick(1),topHat());group.position.set(me.x,-40,me.z);group.traverse(o=>o.frustumCulled=false);scene.add(group);if(pack){pack.prop.position.set(0,-40,0);pack.prop.visible=true}return()=>{group.removeFromParent();if(pack)pack.prop.visible=pack.off}}
- return {warm,finished:FACE.length,update,settleBody,reset,cross,angel,ballKey,rollKey,context,hintText,blocked:(x,z)=>mode==='roll'&&!act&&solid(x+F.x*(.29+ball.r),z+F.z*(.29+ball.r),ball.r*.8)||inside().some(m=>Math.hypot(m.x-x,m.z-z)<m.balls[0].r+.13)||loose.some(b=>b.area===area&&Math.hypot(b.x-x,b.z-z)<b.r+.12),get mode(){return mode},get area(){return area},get act(){return act},get clock(){return actClock},get ball(){return ball},men,loose,flying,splats,get busy(){return busy()}}
+ return {crash,build,wreck,warm,finished:FACE.length,update,settleBody,reset,cross,angel,ballKey,rollKey,context,hintText,blocked:(x,z)=>mode==='roll'&&!act&&solid(x+F.x*(.29+ball.r),z+F.z*(.29+ball.r),ball.r*.8)||inside().some(m=>Math.hypot(m.x-x,m.z-z)<m.balls[0].r+.13)||loose.some(b=>b.area===area&&Math.hypot(b.x-x,b.z-z)<b.r+.12),get mode(){return mode},get area(){return area},get act(){return act},get clock(){return actClock},get ball(){return ball},men,loose,flying,splats,get busy(){return busy()}}
 }

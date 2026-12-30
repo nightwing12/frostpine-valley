@@ -6,7 +6,7 @@ A small, peaceful winter playground in the browser. Open `index.html` directly (
 
 - **Tubing hills.** Meadow Hill is open from the start. Ride it five times to open Pine Ridge, then ride that five times to open Thunder Peak: longer, faster, with banked turns and jumps. Rides are remembered on the device.
 - **Snow angels.** The explorer takes off the backpack, lies back, sweeps and gets up. The shape is pressed by the actual limbs and stays behind.
-- **Snowballs and snowmen.** Scoop a snowball and throw it, or roll it. Past 26 cm across it is too heavy to throw. Stack three, then add a carrot, coal, stick arms and a top hat from the backpack.
+- **Snowballs and snowmen.** Scoop a snowball and throw it, or roll it. Past 26 cm across it is too heavy to throw. Stack three, then add a carrot, coal, stick arms and a top hat from the backpack. Build one on a tubing hill and ride through it: it breaks apart and the pieces stay where they land.
 - **A forest trail** starts by the sign in the meadow and leads on foot to the other two hills. You can visit a locked hill, but not ride it yet. On foot there are no loading screens; only the menu uses them.
 - **A secret.** Something is hidden in the forest. The moose knows where.
 - **Animals.** Deer, elk, moose, foxes, squirrels, rabbits and a snowshoe hare wander, graze, listen and keep their distance. Cardinals, chickadees, blue jays and snow buntings flit about, a flock passes over now and then, and a snowy owl keeps watch.
@@ -40,14 +40,15 @@ Phones and tablets are detected and get touch controls plus `game.lite.js`, a li
 
 `npm ci`, then `npm run build` after editing any `.js` source. `npm test` runs the checks in installed Microsoft Edge; `node check.cjs hills play` runs selected parts. Long simulations skip GPU draws, so also watch the tour. Set `BROWSER_PATH` to test in another Chromium browser.
 
-The scene is drawn in linear light and developed by `film.js`, so materials must not convert colours themselves. When the frame rate drops, contact shading goes first, then sun shafts, then resolution.
+On computers the scene is drawn in linear light and developed by `film.js`, so materials must not convert colours themselves. Phones (`LITE`) skip those passes: each surface applies the same film curve as it is drawn, so custom shaders need `#include <tonemapping_fragment>` and `#include <colorspace_fragment>`. When the frame rate drops, contact shading goes first, then sun shafts, then resolution.
 
 | Source | Purpose |
 |---|---|
 | `main.js` | Scene, camera, input, tour |
 | `look.js` | The sun, haze, sky and clouds, rock, distant firs and pond ice |
 | `film.js` | HDR picture: contact shading, glow, sun shafts, focus, film curve, edge smoothing |
-| `weather.js`, `audio.js` | Chimney smoke, breath and lamplight; every sound, made live without files |
+| `weather.js`, `audio.js` | Chimney smoke, breath and lamplight; every sound and animal voice, made live without files |
+| `debris.js` | A snowman breaking up |
 | `explorer.js`, `acts.js` | Rigged child: gait, foot contact, braids, whole-body actions, hands |
 | `snowfield.js` | Snow that can be pressed and piled up |
 | `runs.js`, `play.js` | Hills and riding; angels, snowballs, snowmen |

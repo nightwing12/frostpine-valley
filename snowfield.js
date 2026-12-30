@@ -2,7 +2,7 @@
 // piled) in metres. A dense mesh around the explorer displaces it; farther out it is shaded only.
 import * as T from 'three'
 import {SUN_DIR} from './look.js'
-const N=1024,CELL=.025,HALF=LITE?96:144          // 25.6 m of memory, 7.2 m of real geometry
+const T_=LITE?1:2,N=1024,CELL=.025,HALF=LITE?96:144          // 25.6 m of memory, 7.2 m of real geometry
 const mod=(a,n)=>((a%n)+n)%n
 const GLSL=`
 uniform sampler2D uPress,uGround,uSilhouette;uniform vec2 uCenter,uOrigin;uniform vec4 uGrid;uniform vec2 uShift;uniform mat4 uSun;uniform vec3 uSunTint;
@@ -44,13 +44,13 @@ export function snowfield(renderer,scene,base){
     if(snowNear>0.){float e=${CELL};snowD=press(vSnow.xz);float a=press(vSnow.xz+vec2(e,0.)),b=press(vSnow.xz-vec2(e,0.)),c=press(vSnow.xz+vec2(0.,e)),d=press(vSnow.xz-vec2(0.,e));
      snowG=vec2(a-b,c-d)/(2.*e);
      float worked=smoothstep(.004,.03,abs(snowD)+.02*length(snowG));
-     snowG+=worked*.62*(vec2(snowGrain(vSnow.xz*62.),snowGrain(vSnow.zx*62.+9.))-.5)+worked*.4*(vec2(snowGrain(vSnow.xz*23.),snowGrain(vSnow.zx*23.+5.))-.5);
-     float r=.085;float wide=(press(vSnow.xz+vec2(r,0.))+press(vSnow.xz-vec2(r,0.))+press(vSnow.xz+vec2(0.,r))+press(vSnow.xz-vec2(0.,r)))*.25;
-     snowO=clamp((wide-snowD)*7.+max(0.,-snowD)*1.1,0.,.62)*snowNear;snowG*=snowNear;}
+     snowG+=worked*.62*(vec2(snowGrain(vSnow.xz*62.),snowGrain(vSnow.zx*62.+9.))-.5)${LITE?'':'+worked*.4*(vec2(snowGrain(vSnow.xz*23.),snowGrain(vSnow.zx*23.+5.))-.5)'};
+     ${LITE?'':`float r=.085;float wide=(press(vSnow.xz+vec2(r,0.))+press(vSnow.xz-vec2(r,0.))+press(vSnow.xz+vec2(0.,r))+press(vSnow.xz-vec2(0.,r)))*.25;
+     snowO=clamp((wide-snowD)*7.+max(0.,-snowD)*1.1,0.,.62)*snowNear;`}${LITE?'snowO=clamp(max(0.,-snowD)*5.,0.,.5)*snowNear;':''}snowG*=snowNear;}
     // Low ridges combed by the wind, at two sizes, seen best where the sun rakes across them.
-    {float far=length(vViewPosition);vec2 w=mat2(.83,.56,-.56,.83)*vSnow.xz;w.x+=1.3*snowGrain(vSnow.xz*.35);float e=.05,fade=1.-smoothstep(18.,75.,far);
+    ${LITE?'':`{float far=length(vViewPosition);vec2 w=mat2(.83,.56,-.56,.83)*vSnow.xz;w.x+=1.3*snowGrain(vSnow.xz*.35);float e=.05,fade=1.-smoothstep(18.,75.,far);
      #define RIDGE(p) (snowGrain((p)*vec2(1.15,.26))*.115+snowGrain((p)*vec2(4.6,1.1)+17.)*.030)
-     float h=RIDGE(w);vec2 g=vec2(RIDGE(w+vec2(e,0.))-h,RIDGE(w+vec2(0.,e))-h)/e;snowG+=(g*mat2(.83,.56,-.56,.83))*.62*fade*(1.-smoothstep(.01,.05,abs(snowD)));}`)
+     float h=RIDGE(w);vec2 g=vec2(RIDGE(w+vec2(e,0.))-h,RIDGE(w+vec2(0.,e))-h)/e;snowG+=(g*mat2(.83,.56,-.56,.83))*.62*fade*(1.-smoothstep(.01,.05,abs(snowD)));}`}`)
    f=f.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
     normal=normalize(normal-(viewMatrix*vec4(snowG.x,0.,snowG.y,0.)).xyz);`)
    f=f.replace('#include <opaque_fragment>',`
@@ -59,10 +59,10 @@ export function snowfield(renderer,scene,base){
     // Light that has wandered through the snow comes back out blue where it is thin or shaded.
     outgoingLight+=vec3(.010,.030,.065)*(1.-sunlit)*(1.+2.*snowO);
     // Ice crystals: each tiny cell holds one mirror, and flashes when it happens to face halfway to the sun.
-    {vec3 V=cameraPosition-vSnow;float q=length(V),lod=log2(max(q,.6)*1.15),fl=floor(lod);vec3 H=normalize(V/q+SUNWARD);float s=0.;
-     for(int k=0;k<2;k++){vec2 p=vSnow.xz*(210./exp2(fl+float(k))),i=floor(p);vec3 r=fract(sin(vec3(dot(i,vec2(127.1,311.7)),dot(i,vec2(269.5,183.3)),dot(i,vec2(419.2,371.9))))*43758.5);vec3 n=normalize(vec3((r.x-.5)*2.4,1.,(r.y-.5)*2.4));float d=length(fract(p)-.5);s+=pow(max(dot(n,H),0.),420.)*smoothstep(.5,.1,d)*(.4+r.z)*(k==0?1.-fract(lod):fract(lod));}
+    if(${LITE?'length(vViewPosition)<14.&&sunlit>.1':'true'}){vec3 V=cameraPosition-vSnow;float q=length(V),lod=log2(max(q,.6)*1.15),fl=floor(lod);vec3 H=normalize(V/q+SUNWARD);float s=0.;
+     for(int k=0;k<${LITE?1:2};k++){vec2 p=vSnow.xz*(${LITE?170:210}./exp2(fl+float(k))),i=floor(p);vec3 r=fract(sin(vec3(dot(i,vec2(127.1,311.7)),dot(i,vec2(269.5,183.3)),dot(i,vec2(419.2,371.9))))*43758.5);vec3 n=normalize(vec3((r.x-.5)*2.4,1.,(r.y-.5)*2.4));float d=length(fract(p)-.5);s+=pow(max(dot(n,H),0.),420.)*smoothstep(.5,.1,d)*(.4+r.z)*(k==0?${LITE?'1.':'1.-fract(lod)'}:fract(lod));}
      outgoingLight+=vec3(1.,.93,.84)*s*9.*sunlit*(1.-smoothstep(16.,42.,q));}
-    {vec4 s=uSun*vec4(vSnow,1.);vec2 q=s.xy*.5+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&s.z>-1.){float k=0.;float w=mix(.004,.011,clamp(s.z*.5+.5,0.,1.));for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)k+=texture2D(uSilhouette,q+vec2(i,j)*w*.6).r;outgoingLight*=mix(vec3(1.),uSunTint,k/25.*smoothstep(.08,.4,sunlit));}}
+    {vec4 s=uSun*vec4(vSnow,1.);vec2 q=s.xy*.5+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&s.z>-1.){float k=0.;float w=mix(.004,.011,clamp(s.z*.5+.5,0.,1.));for(int i=-${T_};i<=${T_};i++)for(int j=-${T_};j<=${T_};j++)k+=texture2D(uSilhouette,q+vec2(i,j)*w*${LITE?'1.1':'.6'}).r;outgoingLight*=mix(vec3(1.),uSunTint,k/${LITE?'9':'25'}.*smoothstep(.08,.4,sunlit));}}
     #include <opaque_fragment>`)
    shader.vertexShader=v;shader.fragmentShader=f.replace('SUNWARD',`vec3(${SUN_DIR.toArray().map(v=>v.toFixed(5))})`)
   }
@@ -71,8 +71,8 @@ export function snowfield(renderer,scene,base){
  }
  const patchMaterial=base.clone();patchMaterial.onBeforeCompile=base.onBeforeCompile
  dress(base,false);dress(patchMaterial,true)
- const geometry=new T.BufferGeometry(),pos=[],index=[],w=HALF*2+1
- for(let j=0;j<w;j++)for(let i=0;i<w;i++)pos.push((i-HALF)*CELL,0,(j-HALF)*CELL)
+ const geometry=new T.BufferGeometry(),pos=[],index=[],EACH=LITE?2:1,w=HALF*2/EACH+1 // a phone keeps every second corner; the shading still has them all
+ for(let j=0;j<w;j++)for(let i=0;i<w;i++)pos.push((i*EACH-HALF)*CELL,0,(j*EACH-HALF)*CELL)
  for(let j=0;j<w-1;j++)for(let i=0;i<w-1;i++){const p=j*w+i;index.push(p,p+w,p+1,p+1,p+w,p+w+1)}
  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(pos.map((_,i)=>i%3===1?1:0),3));geometry.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(w*w*2),2));geometry.setIndex(index)
  const patch=new T.Mesh(geometry,patchMaterial);patch.frustumCulled=false;patch.receiveShadow=true;scene.add(patch)

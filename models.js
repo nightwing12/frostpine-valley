@@ -95,15 +95,17 @@ function seeThrough(m){
 // across a bough (-1 to 1) and tip.y along it.
 function needles(m,cap){
  const before=m.onBeforeCompile;m.onBeforeCompile=s=>{before(s)
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 tip;varying vec2 vTip;varying vec3 vBough;varying float vKind;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTip=tip;vBough=position;\n#ifdef USE_INSTANCING\nvKind=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.23)))*4375.5);\n#else\nvKind=.5;\n#endif')
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vTip;varying vec3 vBough;varying float vKind;float nh(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}float nn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(nh(i),nh(i+vec3(1,0,0)),f.x),mix(nh(i+vec3(0,1,0)),nh(i+vec3(1,1,0)),f.x),f.y),mix(mix(nh(i+vec3(0,0,1)),nh(i+vec3(1,0,1)),f.x),mix(nh(i+vec3(0,1,1)),nh(i+vec3(1,1,1)),f.x),f.y),f.z);}')
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 tip;varying vec2 vTip;varying vec3 vBough;varying float vKind,vLump;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTip=tip;vBough=position;vLump=fract(sin(dot(floor(position*5.),vec3(12.98,78.2,37.7)))*4375.5);\n#ifdef USE_INSTANCING\nvKind=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.23)))*4375.5);\n#else\nvKind=.5;\n#endif')
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vTip;varying vec3 vBough;varying float vKind,vLump;float nh(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}float nn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(nh(i),nh(i+vec3(1,0,0)),f.x),mix(nh(i+vec3(0,1,0)),nh(i+vec3(1,1,0)),f.x),f.y),mix(mix(nh(i+vec3(0,0,1)),nh(i+vec3(1,0,1)),f.x),mix(nh(i+vec3(0,1,1)),nh(i+vec3(1,1,1)),f.x),f.y),f.z);}')
    .replace('#include <color_fragment>',`#include <color_fragment>
-    float e=abs(vTip.x),lump=nn(vBough*7.),fine=nn(vBough*31.);
+${LITE?`    float e=abs(vTip.x),lump=vLump;
+    ${cap?`diffuseColor.rgb=vec3(.84,.875,.92)*(.90+.14*lump);`:`float row=vTip.y*30.-e*7.+vKind*9.,saw=abs(fract(row)-.5)*2.,near=1.-smoothstep(6.,16.,length(vViewPosition));if(e>mix(1.,1.06-.55*saw,near))discard;
+    vec3 green=mix(vec3(.012,.034,.024),vec3(.040,.088,.046),lump*.7+.3*e)*mix(1.,mix(1.35,.55,saw),near)*(.78+.5*vKind);diffuseColor.rgb=mix(green,vec3(.62,.70,.76),smoothstep(.45,.80,lump*.8+.12*vTip.y)*.55);`}`:`    float e=abs(vTip.x),lump=nn(vBough*7.),fine=nn(vBough*31.);
     ${cap?`if(e>.60+.52*lump||vTip.y>.90+.12*fine)discard;
     diffuseColor.rgb=vec3(.84,.875,.92)*(.90+.14*lump);`:`float row=vTip.y*30.-e*7.+vKind*9.,wide=fwidth(row),saw=abs(fract(row)-.5)*2.,near=1.-smoothstep(.25,.8,wide),len=.70+.30*nh(vec3(floor(row),sign(vTip.x)*3.,vKind*50.));
     if(e>mix(.86,len*(1.-.62*saw)+.12,near)||vTip.y>.985-.10*saw*near)discard;
     vec3 green=mix(vec3(.012,.034,.024),vec3(.040,.088,.046),lump*.7+.3*e);green=mix(green,vec3(.075,.100,.040),smoothstep(.72,1.,vTip.y)*.55);green*=mix(1.,mix(1.35,.55,saw),near)*(.78+.5*vKind);
-    float rime=smoothstep(.50,.78,lump*.62+fine*.38+.10*vTip.y);diffuseColor.rgb=mix(green,vec3(.62,.70,.76),rime*.62);`}`)
+    float rime=smoothstep(.50,.78,lump*.62+fine*.38+.10*vTip.y);diffuseColor.rgb=mix(green,vec3(.62,.70,.76),rime*.62);`}`}`)
    .replace('#include <normal_fragment_maps>',LITE?'#include <normal_fragment_maps>':`#include <normal_fragment_maps>
     normal=normalize(normal+(vec3(nn(vBough*${cap?'9.':'24.'}),nn(vBough*${cap?'9.':'24.'}+40.),nn(vBough*${cap?'9.':'24.'}+80.))-.5)*${cap?'.55':'1.1'});`)
    .replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*vec3(1.,.82,.52)*pow(max(dot(normalize(-vViewPosition),(viewMatrix*vec4(SUNWARD,0.)).xyz),0.),3.)*${cap?'.30':'1.5'};
@@ -169,17 +171,17 @@ function plant(scene,trees,height,template,boughs){
 // Swept, drooping branches with an irregular outline and upturned tips.
 function bough(cap){
  const vertices=[],faces=[],tips=[]
- const radii=[.07,.78,.96,.69,.56,.29,.015]
+ const radii=LITE?[.07,.90,.80,.45,.015]:[.07,.78,.96,.69,.56,.29,.015],sides=LITE?4:6 // phones: fewer corners
  for(let j=0;j<radii.length;j++){
   const u=j/(radii.length-1)
-  for(let i=0;i<6;i++){
-   const a=i*Math.PI/3
+  for(let i=0;i<sides;i++){
+   const a=i*2*Math.PI/sides
    const w=radii[j]*(cap?.89:1)
    vertices.push(Math.cos(a)*w+.055*Math.sin(j*2),Math.sin(a)*w+(u*u*u-.46*u)*(cap?2.4:1.2),2*u-1)
    tips.push(Math.cos(a),u)
    if(j){
-    const p=j*6+i,q=j*6+(i+1)%6
-    faces.push(p-6,q-6,p,p,q-6,q)
+    const p=j*sides+i,q=j*sides+(i+1)%sides
+    faces.push(p-sides,q-sides,p,p,q-sides,q)
    }
   }
  }

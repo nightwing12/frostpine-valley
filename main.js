@@ -12,15 +12,15 @@ import {moves,CLIMB} from './moves.js'
 import {doorway,DOOR,OTHER} from './door.js'
 import {blend,reach,walled,within,crossing,mist,way,neighbours} from './links.js'
 import {photos} from './photo.js'
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.06,760),r=new T.WebGLRenderer({antialias:false,stencil:true,powerPreference:'high-performance'})
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.06,760),r=new T.WebGLRenderer({antialias:LITE,stencil:true,powerPreference:'high-performance'})
 document.body.append(r.domElement)
 // Everything is drawn in linear light. film.js develops it, so nothing else may convert colours.
-r.outputColorSpace=T.LinearSRGBColorSpace;r.info.autoReset=false
+if(!LITE)r.outputColorSpace=T.LinearSRGBColorSpace;r.info.autoReset=false
 const film=pictures(r),sound=soundscape()
 const ceiling=()=>Math.min(2,Math.sqrt((LITE?1500000:4600000)/(innerWidth*innerHeight)),Math.max(1.3,devicePixelRatio))
 // Upright phones get a taller field of view, so the valley does not feel like a slot.
 const wide=()=>70+16*clamp((1-innerWidth/innerHeight)/.5,0,1),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));let view=70
-let scale=Math.min(LITE?1.6:1.2,ceiling())
+let scale=Math.min(1.2,ceiling())
 onresize=()=>{r.setPixelRatio(Math.min(scale,ceiling()));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;view=wide();cam.fov=view;cam.updateProjectionMatrix()}
 onresize()
 r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
@@ -66,8 +66,8 @@ function ground(size,n,fn,m){let g=new T.PlaneGeometry(size,size,n,n).rotateX(-P
 const valley=ground(110,300,height,snow);valley.castShadow=false
 function noise(x,z){let i=Math.floor(x),j=Math.floor(z),f=(a,b)=>{let v=sin(a*43.1+b*77.5)*43567;return v-Math.floor(v)},l=T.MathUtils.lerp;return l(l(f(i,j),f(i+1,j),x-i),l(f(i,j+1),f(i+1,j+1),x-i),z-j)}
 const peakLand=(x,z)=>{let h=0;for(let s=55;s>.6;s*=.52)h+=s*abs(noise(x/s,z/s)-.5)*1.85;return -3+clamp((hypot(x,z)-42)/46,0,1)*(h+8)-9*(1-T.MathUtils.smoothstep(reach(0,x,z),24,38))}
-const crags=rockface();let peaks=ground(360,340,peakLand,crags)
-for(let i=0;i<peaks.geometry.attributes.position.count;i++)rand() // the trees below depend on this many draws
+const crags=rockface();let peaks=ground(360,LITE?190:340,peakLand,crags)
+for(let i=0;i<341*341;i++)rand() // the trees below depend on this many draws
 peaks.castShadow=false
 const iceMap=scan('Ice003_2K-JPG_Color',3,true)
 const iceMaterial=pondIce(new T.MeshStandardMaterial({map:iceMap,color:0x91c7e6,normalMap:scan('Ice003_2K-JPG_NormalGL',3),normalScale:new T.Vector2(.32,.32),roughnessMap:scan('Ice003_2K-JPG_Roughness',3),roughness:.48}))
@@ -179,10 +179,10 @@ function powder(dt,pad){
  }
  sink=T.MathUtils.damp(sink,stuck?body.sunk(climb):0,climb>0?14:8,dt)
 }
-function reset(top=false){body?.stop();parked=null;const run=runs?.enter(top?choice:0)||RUNS[0];play?.reset(top?choice:0);if(runs)trees=runs.trees()||valleyTrees;wild?.enter(runs.current);stuck=escaped=pressing=false;buriedFor=climb=sink=0;snap=true;x=top?run.start[0]:0;z=top?run.start[1]:17;yaw=top?PI:0;pitch=top?-.34:-.18;vx=vz=0;ride=false;eye=height(x,z)+1.19;sway=0;if(wild)settleBirds()}
+function reset(top=false){boarding=null;body?.stop();parked=null;const run=runs?.enter(top?choice:0)||RUNS[0];play?.reset(top?choice:0);if(runs)trees=runs.trees()||valleyTrees;wild?.enter(runs.current);stuck=escaped=pressing=false;buriedFor=climb=sink=0;snap=true;x=top?run.start[0]:0;z=top?run.start[1]:17;yaw=top?PI:0;pitch=top?-.34:-.18;vx=vz=0;ride=false;eye=height(x,z)+1.19;sway=0;if(wild)settleBirds()}
 // Walk through to the next area behind a short white-out.
 let between=0;const veil=document.createElement('div');veil.style.cssText='position:absolute;inset:0;background:#e6eff8;opacity:0;pointer-events:none;transition:opacity .32s;display:grid;place-items:center;font:500 22px Georgia,serif;color:#173f63;text-align:center;padding:30px';document.body.append(veil)
-function arrive(p){body.stop();parked=null;runs.enter(p.to);play.reset(p.to);trees=runs.trees()||valleyTrees;wild.enter(p.to);stuck=escaped=pressing=ride=false;buriedFor=climb=sink=0;snap=true;[x,z,yaw]=p.arrive;pitch=-.12;vx=vz=0;eye=height(x,z)+1.19;sway=0;const first=p.to===5&&runs.discover();if(RUNS[p.to]&&runs.unlocked(p.to))choice=p.to;settleBirds();toast(first?'🎉 You discovered Moose Mountain! The wildest ride of them all is yours':p.say,first?9:4.2);show()}
+function arrive(p){boarding=null;body.stop();parked=null;runs.enter(p.to);play.reset(p.to);trees=runs.trees()||valleyTrees;wild.enter(p.to);stuck=escaped=pressing=ride=false;buriedFor=climb=sink=0;snap=true;[x,z,yaw]=p.arrive;pitch=-.12;vx=vz=0;eye=height(x,z)+1.19;sway=0;const first=p.to===5&&runs.discover();if(RUNS[p.to]&&runs.unlocked(p.to))choice=p.to;settleBirds();toast(first?'🎉 You discovered Moose Mountain! The wildest ride of them all is yours':p.say,first?9:4.2);show()}
 function travel(p){if(between||ride)return;between=1;veil.textContent=p.to===4?'Stamping the snow off your boots…':p.to===5?'Squeezing between the trees…':'On the way…';veil.style.opacity=1;setTimeout(async()=>{between=2;arrive(p);await new Promise(f=>setTimeout(f,60));for(let i=0;i<60&&scans.some(t=>!t.image);i++)await new Promise(f=>setTimeout(f,25));try{await Promise.race([r.compileAsync(scene,cam),new Promise(f=>setTimeout(f,9000))])}catch{}between=0;requestAnimationFrame(()=>veil.style.opacity=0)},340)}
 // On foot there is no white-out: the two areas share a lane, and in the middle of it the child, the camera,
 // the footprints and any snowball move from one copy to the other between two frames.
@@ -254,7 +254,24 @@ function threshold(){
 const toCabin=()=>{if(!ride&&!indoors())travel(TRAILS[0][0])}
 const toForest=()=>{if(!ride&&runs.current!==3)travel(TRAILS[0][1])}
 const atTop=()=>hypot(x-runs.run.start[0],z-runs.run.start[1])<3
-function board(){if(!ride&&atTop()){if(!runs.unlocked(runs.current))return visit(runs.current);choice=runs.current;reset(true);ride=true;vz=3;Object.assign(sled,{x,z,vx:0,vz:3,vy:0,y:height(x,z),last:height(x,z),air:false,time:0,hit:0,done:false});tilt.set(0,1,0);parked=null;body.board()}}
+// The tube waits just in front of where the child arrives. Getting on starts from there: the child walks round to
+// the uphill side of it, and then takes off with it, so nothing jumps.
+const BEHIND=.64,waiting=()=>[runs.run.start[0],runs.run.start[1]+BEHIND];let boarding=null
+function board(){
+ if(ride||boarding||!atTop())return;if(!runs.unlocked(runs.current))return visit(runs.current);if(play.busy||play.mode==='carry')return
+ choice=runs.current;parked=null;const [u,v]=waiting();if(hypot(x-u,z-v+BEHIND)<.12&&abs(sin(yaw))<.05&&cos(yaw)<0)takeOff();else boarding={time:0,side:x<u?-1:1}
+}
+function approach(dt){
+ const [u,v]=waiting(),b=boarding,front=z>v-.42&&abs(x-u)<.86;b.time+=dt;const tx=front||z>v-.42?u+b.side*.92:u,tz=front?z:z>v-.42?v-.60:v-BEHIND,dx=tx-x,dz=tz-z,d=hypot(dx,dz),last=!front&&z<=v-.42,facing=pose.state.model!=='rigged'||cos(pose.rigged().angle-PI)>.97
+ yaw+=Math.atan2(sin(PI-yaw),cos(PI-yaw))*(1-exp(-2.6*dt))
+ if(last&&d<.06&&facing||b.time>6){takeOff();return null}
+ const pace=Math.min(1.5,d*5.5);return {lock:true,vx:d>.02?dx/d*pace:0,vz:d>.02?dz/d*pace:0,slow:1,face:last&&d<.45?PI:null,act:null}
+}
+function takeOff(){
+ const [u,v]=waiting();boarding=null;play.reset(runs.current);stuck=escaped=pressing=false;buriedFor=climb=sink=0;shiftFrom[0]=x-u;shiftFrom[1]=z-v;x=u;z=v;vx=0;vz=.25;ride=true
+ Object.assign(sled,{x,z,vx,vz,vy:0,y:height(x,z),last:height(x,z),air:false,time:0,hit:0,done:false});tilt.set(0,1,0);body.board()
+}
+const shiftFrom=[0,0]
 // Go to the top of a hill, if it has been opened.
 function visit(i){if(ride||i===5&&!runs.unlocked(5))return;if(!runs.unlocked(i)){const left=NEEDED-runs.rides()[i-1];toast(left>0&&runs.unlocked(i-1)?`${RUNS[i].name} opens after ${left} more ride${left===1?'':'s'} down ${RUNS[i-1].name}`:`Open ${RUNS[i-1].name} first`);return}choice=i;reset(true);show()}
 btn.onclick=()=>{if(ride)return;if(atTop())board();else visit(choice);btn.blur()}
@@ -285,7 +302,8 @@ reflection.position.set(-9,-.053,0)
 reflection.material.transparent=true
 pondMirror(reflection.material)
 scene.add(reflection)
-const mirrored=reflection.onBeforeRender;reflection.onBeforeRender=function(...a){const p=door.views[0].plane,v=p.visible;p.visible=false;mirrored.apply(this,a);p.visible=v}
+// On a phone the pond's mirror and the moving shadow are redrawn in turns, each every second frame.
+let turn=0;const mirrored=reflection.onBeforeRender;reflection.onBeforeRender=function(...a){if(LITE&&turn%2&&turn>2)return;const p=door.views[0].plane,v=p.visible;p.visible=false;mirrored.apply(this,a);p.visible=v}
 r.shadowMap.autoUpdate=false
 r.shadowMap.needsUpdate=true
 tube.children.forEach(part=>part.castShadow=false)
@@ -347,11 +365,14 @@ function firs(group,sites,height){
  let n=0;mine.forEach(([x,z,h])=>{for(const a of [0,PI/2]){o.position.set(x,height(x,z)+h*.48-.3,z);o.rotation.y=a+x;o.scale.set(h*.56,h,1);o.updateMatrix();b.setMatrixAt(n++,o.matrix)}});group.add(b)})
 }
 // Forest climbing the lower slopes of the mountains, which also gives them their size.
-{let s=4177;const q=()=>(s=s*16807%2147483647)/2147483647,sites=[];for(let i=0;sites.length<(LITE?420:1100)&&i<40000;i++){const a=q()*6.2832,d=60+q()*62,u=cos(a)*d,v=sin(a)*d,y=peakLand(u,v);if(y<-1||y>27+8*q()||reach(0,u,v)<40)continue;if(hypot(peakLand(u+1.5,v)-y,peakLand(u,v+1.5)-y)>2.1||noise(u*.07,v*.07)<.30+y*.010)continue;sites.push([u,v,6+q()*7])}firs(valleyGroup,sites,peakLand)}
+{let s=4177;const q=()=>(s=s*16807%2147483647)/2147483647,sites=[];for(let i=0;sites.length<(LITE?200:1100)&&i<40000;i++){const a=q()*6.2832,d=60+q()*62,u=cos(a)*d,v=sin(a)*d,y=peakLand(u,v);if(y<-1||y>27+8*q()||reach(0,u,v)<40)continue;if(hypot(peakLand(u+1.5,v)-y,peakLand(u,v+1.5)-y)>2.1||noise(u*.07,v*.07)<.30+y*.010)continue;sites.push([u,v,6+q()*7])}firs(valleyGroup,sites,peakLand)}
 runs=createRuns({crags,scene,snow,field,sun,valleyHeight,valleyGroup,firs,noise,mesh,mat,texture,surface,flake})
 trees.push(...runs.lanes.trees(0));runs.enter(0)
 const valleyTrees=trees,spray=powderSpray(scene,flake,(a,b)=>sample.cover(a,b)-.05),body=moves({spray,cover:(a,b)=>sample.cover(a,b)}),air=weather(scene,valleyGroup,{height:valleyHeight}),sled={x:0,z:0,y:0,vx:0,vz:0,vy:0,last:0,air:false,time:0,hit:0},tilt=new T.Vector3(0,1,0)
 let choice=0
+// The tube takes up room, but never holds on to somebody who is walking away from it.
+const onTube=(u,v)=>{if(!tube.visible||ride)return false;const p=tube.position,d=hypot(u-p.x,v-p.z);return d<.60&&d<hypot(x-p.x,z-p.z)}
+let shake=0,seated=0
 const TUBE=.76              // child sized: about 1.1 m across
 // Open, gentle ground only: no pond, drifts, chalet, trees or hillside.
 const meadow=(u,v)=>pond(u,v)>1.12&&deep(u,v)>1.1&&!(abs(u+10)<5&&abs(v+15)<3.8)&&u>-24&&u<24&&v>-26&&v<24&&!(u>1.5&&v<-3)&&!valleyTrees.some(([X,Z])=>hypot(X-u,Z-v)<.75)&&!play?.blocked(u,v)
@@ -381,8 +402,15 @@ function roosts(){
  else{out.push(...here.perches);const o=runs.run;for(const t of trees.filter(t=>t[3]).slice(0,60)){const u=t[0]+1.6,v=t[1]+.8;if(room(u,v,.3))out.push([u,down(u,v),v,down])}void o}
  return out}
 const settleBirds=()=>flight.enter(runs.current===4?[]:roosts(),runs.current===4?[]:runs.scenery().seats||valleySeats,x,z)
-play=snowPlay(scene,{field,spray,rigged:()=>pose.state.model==='rigged'?pose.rigged():null,height,pond,deep:(u,v)=>runs.current?9:deep(u,v),trees:()=>trees,cabin:[4.05,2.65,3.1],noise,toast,shadows:()=>r.shadowMap.needsUpdate=true,startle:(u,v)=>wild.startle(u,v)})
+play=snowPlay(scene,{field,spray,rigged:()=>pose.state.model==='rigged'?pose.rigged():null,height,pond,deep:(u,v)=>runs.current?9:deep(u,v),trees:()=>trees,cabin:[4.05,2.65,3.1],noise,toast,shadows:()=>r.shadowMap.needsUpdate=true,startle:(u,v)=>wild.startle(u,v),sound})
 settleBirds()
+// Animals call now and then from where they are; one that notices the child sounds the alarm, and running hooves are heard.
+let callIn=4;const mood=new WeakMap(),beat=new WeakMap();function voices(dt){
+ const from=(u,v)=>{const dx=u-cam.position.x,dz=v-cam.position.z,d=hypot(dx,dz)||1;return [d,(dx*cos(yaw)-dz*sin(yaw))/d]}
+ for(const b of [...wild.beasts,...wild.rabbits]){const d=b.data;if(!b.wrap.visible)continue;const before=mood.get(d);if(before!==d.state){mood.set(d,d.state);if(d.state==='flee'&&before&&(d.calledAt??-99)<last/1000-7){d.calledAt=last/1000;const [r,s]=from(d.x,d.z);sound.call(d.kind||'rabbit',r,s,true)}}
+  if(d.kind&&d.kind!=='squirrel'&&d.kind!=='fox'&&d.speed>1.8){const n=(beat.get(d)||0)+dt*(1.6+d.speed*.35);beat.set(d,n%1);if(n>=1){const [r,s]=from(d.x,d.z);sound.hooves(r,s,d.kind==='deer'?.7:1)}}}
+ if((callIn-=dt)<0){callIn=4+Math.random()*7;const near=[...wild.subjects(),...flight.subjects()].map(b=>[b.key,...from(b.x,b.z)]).filter(b=>b[1]<60&&b[0]!=='rabbit'&&b[0]!=='hare');if(near.length){const [k,r,s]=near[Math.floor(Math.random()*near.length)];sound.call(k,r,s)}}
+}
 let doing={},held=0;const mouth=new T.Vector3(),skipBreath=false
 // The help along the bottom steps back once the child is busy playing.
 let busyFor=0;function quietly(dt){busyFor=hypot(vx,vz)>.3||ride?Math.min(9,busyFor+dt):Math.max(0,busyFor-dt*.6);document.body.classList.toggle('calm',busyFor>6||peek>.4)}
@@ -403,6 +431,7 @@ let raw=(t-last)/1000,dt=clamp(raw,0,.08);last=t;if(raw>0&&raw<.25)tune(raw)
 field.follow(x,z)
 const pad=controller(dt);let ice=pond(x,z)<1,drift=deep(x,z)<1,stick=Object.values(drag).find(p=>p.move),down=k=>keys[k]?1:0
 let f=pad.y+down('KeyW')-down('KeyS')+down('ArrowUp')-down('ArrowDown')+(stick?.dy||0),a=pad.x+down('KeyD')-down('KeyA')+(stick?.dx||0)
+const going=boarding?approach(dt):null
 if(ride){
 own=pose.state.model==='rigged'?body.update(dt,{x,z,y:sled.y,angle:pose.rigged().angle,ride}):null
 const px=x,pz=z,event=runs.slide(sled,dt,a);({x,z,vx,vz}=sled)
@@ -411,12 +440,14 @@ if(!sled.air)field.press(px,pz,x,z,.30,.30,.045,{edge:.13,rim:.09,pile:.45,cap:.
 if(event==='land'){sound.land(sled.hit);spray.burst(x,sled.y+.05,z,vx*.35,1.2+1.6*sled.hit,vz*.35,26+Math.round(44*sled.hit),1.6);jolt=.10*sled.hit+.02}
 else if(event==='wall'&&pace>4)spray.burst(x,sled.y+.1,z,vx*.4,1.5,vz*.4,3,1.1)
 else if(!sled.air&&abs(a)>.3&&pace>5)spray.burst(x+cos(yaw)*a*.5,sled.y+.03,z-sin(yaw)*a*.5,vx*.35+cos(yaw)*a*1.2,.9,vz*.35-sin(yaw)*a*1.2,2,.5)
+{const hit=play.crash(sled);if(hit){const k=1-.34*hit;sled.vx*=k;sled.vz*=k;vx=sled.vx;vz=sled.vz;jolt=.05+.09*hit;shake=Math.max(shake,hit);if(hit>.6)toast('💥 Smash! Right through the snowman')}}
 if(sled.done){ride=false;body.leave({x,z,vx,vz});parked=[x,z,Math.atan2(-vx,-vz)];const s=2/Math.max(1,pace);vx*=s;vz*=s;pitch=-.16;const opened=runs.finish(),n=runs.rides()[runs.current];toast(runs.demo?'What a ride!':opened?`🎉 ${opened.name} is open! ${touch?'Find it in the menu':'Press '+(RUNS.indexOf(opened)+1)+' to go there'}`:n<NEEDED&&runs.current<2?`Ride ${n} of ${NEEDED} on ${runs.run.name}`:`What a ride! ${n} so far`);show()}
 }else{
 yaw+=(down('ArrowLeft')-down('ArrowRight'))*dt*2
 running=!!(keys.ShiftLeft||keys.ShiftRight||pad.run||stick?.run);
 lighting();doing=indoors()?den().update(dt,t,{x,z,a,f,rig:pose.state.model==='rigged'?pose.rigged():null},toast):play.update(dt,{x,z,y:pond(x,z)<1?-.055:height(x,z),yaw,pitch,ride,stuck,speed:hypot(vx,vz)});{const rigged=pose.state.model==='rigged',wanted=!!(a||f);own=rigged?body.update(dt,{x,z,y:hipHeight,angle:pose.rigged().angle,stuck,climb,working:climb>lastClimb,input:wanted,busy:!!doing.act||doing.lock,door:peek<.3&&door.grip(runs.current)}):null
  if(own){doing={...doing,act:own.act,...(own.lock?{lock:true,vx:0,vz:0}:{}),...(own.to?{to:own.to}:{})};if(body.off)parked=[...body.tube,parked?.[2]||0]}}
+if(going)doing=going
 if(doing.lock)a=f=0;if(doing.to)[x,z]=doing.to
 const pushing=a||f
 // Momentum: quick to lean into a step, slower to wind up a run or stop from one.
@@ -424,7 +455,7 @@ let speed=(stuck?0:drift?1.15-.35*T.MathUtils.smoothstep(1-deep(x,z),0,.7):ice?3
 speed*=doing.slow
 vx+=((a*cos(yaw)-f*sin(yaw))*speed-vx)*k;vz+=((-f*cos(yaw)-a*sin(yaw))*speed-vz)*k
 if(doing.lock){const k=1-exp(-dt*14);vx+=(doing.vx-vx)*k;vz+=(doing.vz-vz)*k}
-let valid=(u,v)=>doing.lock||door.passable(runs.current,u,v)||indoors()&&!den().solid(u,v)||!indoors()&&!wild.blocks(u,v,x,z)&&!play.blocked(u,v)&&!walled(runs.current,x,z,u,v)&&!(abs(u+10)<4.3&&abs(v+15)<2.9)&&!trees.some(([X,Z])=>abs(X-u)<.42&&abs(Z-v)<.42)
+let valid=(u,v)=>doing.lock||door.passable(runs.current,u,v)||indoors()&&!den().solid(u,v)||!indoors()&&!wild.blocks(u,v,x,z)&&!play.blocked(u,v)&&!onTube(u,v)&&!walled(runs.current,x,z,u,v)&&!(abs(u+10)<4.3&&abs(v+15)<2.9)&&!trees.some(([X,Z])=>abs(X-u)<.42&&abs(Z-v)<.42)
 const [bx0,bx1,bz0,bz1]=runs.bounds()
 const lane=within(runs.current,x,z)
 if(!doing.lock)x+=door.nudge(runs.current,x,z,vz,dt)
@@ -437,11 +468,11 @@ ahead(dt);door.update(runs.current,x,z,vx,vz,dt)
 powder(dt,pad)
 if(!ride&&!stuck&&!between&&play&&!play.act&&!doing.lock)for(const p of TRAILS[runs.current])if(p.r&&hypot(p.at[0]-x,p.at[1]-z)<p.r)travel(p)
 cam.updateMatrixWorld();frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));wild.update(dt,t,x,z,hypot(vx,vz));flight.update(dt,t)
-spray.step(dt);jolt=T.MathUtils.damp(jolt,0,7,dt)
+if(!indoors())play.wreck.update(dt,ride?sled:null);spray.step(dt);jolt=T.MathUtils.damp(jolt,0,7,dt)
 let top=atTop()
 label.textContent=stuck?'Snow pocket':ride?runs.run.ride:top?runs.run.top:runs.current?runs.run.name:ice?'Frozen pond':drift?'Deep snow':z<-4&&abs(x-14)<5?'Tubing hill':'Snow meadow'
 {const text=ride?'Riding…':top&&runs.unlocked(runs.current)?'Ride tube　›':'↗　'+RUNS[choice].name;if(btn.textContent!==text)btn.textContent=text}
-{const next=indoors()?den().hint(x,z):play.hintText();hint.hidden=ride||play.busy||peek>.4||!next&&!(top&&runs.unlocked(runs.current));hint.textContent=(pad.active?'A / Cross':touch?'Tap':'Press E')+(next?' to '+next:' to ride')}labels()
+{const next=indoors()?den().hint(x,z):play.hintText();hint.hidden=ride||boarding||play.busy||peek>.4||!next&&!(top&&runs.unlocked(runs.current));hint.textContent=(pad.active?'A / Cross':touch?'Tap':'Press E')+(next?' to '+next:' to ride')}labels()
 if(stuck){
  hint.hidden=false
  hint.textContent=(pad.active?'Hold A / Cross':touch?'Hold here':'Hold Space')+' to climb out　'+Math.round(100*climb)+'%'
@@ -467,9 +498,11 @@ contact.visible=pose.state.model!=='rigged'||ride
 contact.position.set(x,floor+.018,z)
 contact.rotation.x=Math.atan((height(x,z- .25)-height(x,z+.25))*2)
 contact.rotation.z=Math.atan((height(x+.25,z)-height(x-.25,z))*2)
-snap=false
-const pivot=eye+(ride?.23:-.24)-sink*.32
-let distance=(ride?3.9:indoors()?2.35:3.0)*zoom
+const wasSnap=snap;snap=false
+// The camera drifts back as the ride begins and closes in again after it.
+seated=wasSnap?(ride?1:0):T.MathUtils.damp(seated,ride?1:0,2.4,dt)
+const pivot=eye-.24+.47*seated-sink*.32
+let distance=T.MathUtils.lerp(indoors()?2.35:3.0,3.9,seated)*zoom
 for(let d=.3;d<=distance;d+=.15){
  const cx=x+sin(yaw)*cos(pitch)*d,cz=z+cos(yaw)*cos(pitch)*d
  if(indoors()&&(abs(cx-2200)>4.35||abs(cz)>3.15||cz<-2.55&&abs(cx-2200)<1.15||pivot-sin(pitch)*d>2.62)||height(cx,cz)>pivot-sin(pitch)*d-.16||(abs(cx+10)<4.2&&abs(cz+15)<3.45&&!(abs(cx+10)<.9&&cz>-12.2))||trees.some(([tx,tz])=>abs(tx-cx)<.46&&abs(tz-cz)<.46)){distance=Math.max(.7,d-.16);break}
@@ -483,6 +516,7 @@ const shot=!ride&&doing.view;held=T.MathUtils.damp(held,shot?1:0,shot?2.2:3,dt)
 if(shot){yaw+=Math.atan2(sin(shot.yaw-yaw),cos(shot.yaw-yaw))*(1-exp(-1.9*dt));pitch=T.MathUtils.damp(pitch,shot.pitch,2.4,dt);shift=shot;const g=pose.rigged().angle;shiftX=-sin(g);shiftZ=-cos(g)}
 const off=held*(shift?.forward||0);if(shift)distance=T.MathUtils.lerp(distance,Math.min(distance,shift.distance),held)
 cam.position.set(x+shiftX*off+sin(yaw)*cos(pitch)*distance,pivot+.22*near-(shift?.lie||0)*held-sin(pitch)*distance,z+shiftZ*off+cos(yaw)*cos(pitch)*distance)
+{const k=exp(-3.2*dt);shiftFrom[0]*=ride?k:0;shiftFrom[1]*=ride?k:0;cam.position.x+=shiftFrom[0];cam.position.z+=shiftFrom[1];shake=T.MathUtils.damp(shake,0,5,dt);if(shake>.01){cam.position.x+=sin(t*.071)*.035*shake;cam.position.y+=sin(t*.093+1)*.045*shake}}
 cam.rotation.set(pitch,yaw,0,'YXZ')
 if(peek>.002){
  let best=null,least=.34;const men=runs.current===play.area?play.men.filter(m=>m.balls.length>1).map(m=>({name:'My snowman',key:null,id:'man',x:m.x,z:m.z,y:height(m.x,m.z)+.7,size:1.2})):[];for(const b of [...wild.subjects(),...flight.subjects(),...men]){const dx=b.x-cam.position.x,dz=b.z-cam.position.z,d=hypot(dx,dz),ay=Math.atan2(-dx,-dz),o=Math.atan2(sin(ay-yaw),cos(ay-yaw)),id=b.id||b.key,w=abs(o)+d*(b.small?.012:.0025)-(id===followed?.10:0);if(d<(b.small?18:55)&&w<least&&!hidden(b,d)){least=w;best=[o,Math.atan2(b.y-cam.position.y,d),id,b,d]}}
@@ -491,7 +525,7 @@ if(peek>.002){
 }else aim[0]=aim[1]=0
 album.view(peek>.5&&!ride,framed);if(peek<.05)close=1
 const tight=clamp(framed?2.3*Math.atan2(framed.size,framed.far)*180/PI:24,framed?.small?5:8,24)*close;zoomed=T.MathUtils.damp(zoomed,clamp(tight,4.5,38),3,dt);rush=T.MathUtils.damp(rush,ride?clamp((hypot(vx,vz)-6)/18,0,1)*11:0,2.2,dt);const fov=view+rush-(view-zoomed)*peek;if(abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
-contact.visible&&=!indoors();{const s=runs.run.start;if(parked&&hypot(parked[0]-x,parked[1]-z)>16)parked=null;const tx=ride?x:parked?parked[0]:s[0]+(atTop()&&!ride?.95:0),tz=ride?z:parked?parked[1]:s[1]+1
+contact.visible&&=!indoors();{const s=runs.run.start;if(parked&&hypot(parked[0]-x,parked[1]-z)>16)parked=null;const tx=ride?x:parked?parked[0]:s[0],tz=ride?z:parked?parked[1]:s[1]+BEHIND
 tube.visible=!!RUNS[runs.current];tube.position.set(tx,(ride?floor:height(tx,tz))+TUBE*.21-jolt*.5,tz);tube.scale.set(TUBE*(1+jolt),TUBE*(1-jolt*2.2),TUBE*(1+jolt))
 tube.quaternion.setFromUnitVectors(up,ride?tilt:up);if(ride||parked)tube.rotateY(ride?Math.atan2(-vx,-vz):parked[2])}
 cam.updateMatrixWorld();sightline.value.set(x,floor+.75,z).applyMatrix4(cam.matrixWorldInverse)
@@ -499,8 +533,8 @@ reflection.visible=!runs.current&&(!LITE||pond(x,z)<2.4)
 if(!indoors()&&!between)scene.fog.density=ride?runs.run.fog:mist(runs.current,x,z,runs.run.fog)
 sky.position.copy(cam.position);runs.shadows(x,z,r)
 if(!fall.userData.previous)fall.userData.previous=cam.position.clone();const delta=fall.userData.previous.sub(cam.position);fall.position.copy(cam.position);for(let i=1;i<arr.length;i+=3){for(let j=-1;j<=1;j++)arr[i+j]=T.MathUtils.euclideanModulo(arr[i+j]+delta.getComponent(j+1)+16,32)-16;arr[i]-=dt*(.65+i%7*.13);if(arr[i]<-16)arr[i]+=32;arr[i-1]+=dt*sin(t*.001+i)*.23}fall.userData.previous.copy(cam.position);flakes.attributes.position.needsUpdate=true
-if(!indoors()){field.flush();shade(shadeAt.set(x,floor+.55,z))}skyTime.value=t*.001;if(!skipBreath){const g=pose.state.model==='rigged'&&pose.rigged(),b=g?.rig?.bones?.head;if(b)b.getWorldPosition(mouth);air.update(dt,t,{valley:!runs.current,head:b&&peek<.3?mouth:null,forward:shadeAt.set(-sin(g?.angle||0),0,-cos(g?.angle||0)),effort:hypot(vx,vz)>2.4,cold:!indoors(),scale:r.domElement.height/2/Math.tan(cam.fov*PI/360)})}
-sound.update(dt,{speed:hypot(vx,vz),ride,air:sled.air,ice,indoors:indoors(),carve:lean,wild:!between});quietly(dt)
+turn++;if(!indoors()){field.flush();if(!LITE||turn%2||turn<4)shade(shadeAt.set(x,floor+.55,z))}skyTime.value=t*.001;if(!skipBreath){const g=pose.state.model==='rigged'&&pose.rigged(),b=g?.rig?.bones?.head;if(b)b.getWorldPosition(mouth);air.update(dt,t,{valley:!runs.current,head:b&&peek<.3?mouth:null,forward:shadeAt.set(-sin(g?.angle||0),0,-cos(g?.angle||0)),effort:hypot(vx,vz)>2.4,cold:!indoors(),scale:r.domElement.height/2/Math.tan(cam.fov*PI/360)})}
+sound.update(dt,{speed:hypot(vx,vz),ride,air:sled.air,ice,indoors:indoors(),carve:lean});if(!indoors()&&!between)voices(dt);quietly(dt)
 if(between<2){r.info.reset();film.render(scene,cam,{focus:framed?.far||14,blur:clamp(peek*1.3-.3,0,1)*(framed?1:.5),time:t*.001,indoors:indoors()})}if(album.pending)album.pending();requestAnimationFrame(frame)
 }
 show()
@@ -566,5 +600,5 @@ if(tour)started.then(()=>{
 })
 
 // Read-only hooks for the automated checks, plus direct placement when ?debug is present.
-window.frostpine={film,sound,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
+window.frostpine={film,sound,tube,camera:cam,way,crossed:()=>[...ready],door,renderer:r,field,play,bunny,wild,flight,album,travel,arrive,TRAILS,PATHS,room,den:()=>indoors()?den():null,meadow,runs,RUNS,sled,visit,scene,ready:started,state:pose.state,keys:()=>keys,get:()=>({x,z,vx,vz,yaw,ride,stuck,climb,sink,between,ice:pond(x,z)<1,ground:sample(x,z)}),rig:()=>pose.rigged(),info:()=>r.info.render,
  ...(new URLSearchParams(location.search).has('debug')?{place(nx,nz,ny=0,np=-.18){reset();x=nx;z=nz;yaw=ny;pitch=np;eye=height(x,z)+1.19},stand(nx,nz,ny=yaw){x=nx;z=nz;yaw=ny;vx=vz=0},look(ny,np=pitch){yaw=ny;pitch=np},cam,zoom(v){zoom=v}}:{})}

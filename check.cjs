@@ -85,6 +85,24 @@ const parts={
   assert.deepEqual(await page.evaluate(()=>[0,1,2].map(frostpine.runs.unlocked)),[true,true,true],'unlocks are remembered')
   return length.map(n=>n.toFixed(1)+' s').join(' / ')
  },
+ // Getting on the tube: it waits where the ride begins, and neither it, the child nor the camera ever jumps.
+ async boarding(page){
+  for(const [dx,dz] of [[0,0],[1.6,.9],[-1.2,1.9],[.9,-1.8]]){
+   const r=await page.evaluate(([dx,dz])=>{quiet();const g=frostpine;g.visit(0);step();const [sx,sz]=g.runs.run.start;g.arrive({to:0,arrive:[sx+dx,sz+dz,Math.PI-.8*Math.sign(dx)],say:''});for(let i=0;i<20;i++){now-=50-1000/60;step()}
+    const rig=g.rig().rig,at=()=>[g.tube.position.clone(),rig.hips.getWorldPosition(g.tube.position.clone()),g.camera.position.clone()],out={tube:0,child:0,camera:0,wait:0};let was=at(),n=0;onkeydown({code:'Space'});onkeyup({code:'Space'})
+    while(n++<600){now-=50-1000/60;step();const p=at();['tube','child','camera'].forEach((k,i)=>out[k]=Math.max(out[k],p[i].distanceTo(was[i])));was=p;if(!g.get().ride)out.wait++;else if((out.riding=(out.riding||0)+1)>70)break}return out},[dx,dz])
+   assert.ok(r.riding>70&&r.wait<270,JSON.stringify(r));assert.ok(r.tube<.09&&r.child<.13&&r.camera<.14,'nothing jumps on boarding '+JSON.stringify([dx,dz,r]))
+  }
+ },
+ // A snowman in the lane is smashed: it slows the tube, falls to pieces, and the pieces come to rest on the snow.
+ async smash(page){
+  const r=await page.evaluate(()=>{quiet();const g=frostpine,p=g.play;g.visit(0);step();const z=-16;p.build(14,z,Math.PI);const out={men:p.men.length};onkeydown({code:'Space'});let last=null,n=0
+   while(n++<2500){now-=50-1000/60;const s=g.get(),v=Math.hypot(s.vx,s.vz),before=p.men.length;step();if(before&&!p.men.length){const w=g.get();out.before=v;out.after=Math.hypot(w.vx,w.vz);out.gap=Math.abs(w.z-z)}if(!g.get().ride)break}
+   for(let i=0;i<600&&p.wreck.active;i++){now-=50-1000/60;step()}
+   const all=p.wreck.pieces();out.left=p.men.length;out.pieces=all.length;out.hard=all.filter(b=>b.kind).length;out.rest=!p.wreck.active;out.off=Math.max(...all.map(b=>Math.abs(b.p.y-g.runs.height(b.p.x,b.p.z))));out.spread=Math.max(...all.map(b=>Math.hypot(b.p.x-14,b.p.z-z)));out.bad=all.filter(b=>!Number.isFinite(b.p.x+b.p.y+b.p.z)).length;out.done=!g.get().ride;return out})
+  assert.equal(r.men,1);assert.equal(r.left,0,JSON.stringify(r));assert.ok(r.gap<1.4&&r.after<r.before*.9&&r.after>1,'it costs speed '+JSON.stringify(r));assert.ok(r.pieces>30&&r.hard===14&&r.rest&&!r.bad&&r.off<.35&&r.spread>1.5,JSON.stringify(r));assert.ok(r.done,'and the ride goes on to the end')
+  return r.pieces+' pieces, '+r.before.toFixed(1)+' to '+r.after.toFixed(1)+' m/s'
+ },
  async play(page){
   const r=await page.evaluate(()=>{
    quiet();const g=frostpine,p=g.play,k=g.keys(),out={},run=(n,f)=>{for(let i=0;i<n;i++){if(f?.(i))return true;now-=50-1000/30;step()}return false}

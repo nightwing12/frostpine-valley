@@ -2,7 +2,7 @@
 // corners and under things, a soft glow round bright light, sun shafts between the trees, a shallow focus while
 // looking closer, and one filmic grade. Costly parts switch themselves off on slower devices (see main.js, tune).
 import * as T from 'three'
-import {SUN_DIR} from './look.js'
+import {SUN_DIR,FILM} from './look.js'
 const VERT='void main(){gl_Position=vec4(position.xy,1.,1.);}'
 const HEAD='precision highp float;precision highp sampler2D;uniform vec2 uSize;out vec4 o;\n'
 const DEPTH=`uniform sampler2D uDepth;uniform vec2 uClip;uniform vec2 uLens;
@@ -10,6 +10,9 @@ const DEPTH=`uniform sampler2D uDepth;uniform vec2 uClip;uniform vec2 uLens;
  vec3 at(vec2 u){float z=far(u);return vec3((u*2.-1.)*uLens*z,-z);}
  float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`
 export function film(renderer){
+ // Phones: straight to the screen, with the browser's own antialiasing. Each surface develops its own light (look.js),
+ // which costs next to nothing; the passes below would take longer than the whole scene.
+ if(LITE){renderer.toneMapping=T.CustomToneMapping;return {level:0,exposure:1,warm:0,render(scene,cam){renderer.toneMappingExposure=this.exposure;renderer.render(scene,cam)}}}
  const gl=renderer.getContext(),hdr=!!(renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')),type=hdr?T.HalfFloatType:T.UnsignedByteType
  const target=(o={})=>new T.WebGLRenderTarget(4,4,{type,depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,...o})
  const main=target({depthBuffer:true,stencilBuffer:true,samples:Math.min(4,gl.getParameter(gl.MAX_SAMPLES))});main.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type,undefined,undefined,undefined,T.NearestFilter,T.NearestFilter,undefined,T.DepthStencilFormat)
@@ -34,9 +37,7 @@ export function film(renderer){
  const rays=pass(DEPTH+`uniform vec2 uSun;uniform sampler2D uFrom;const int N=${LITE?14:28};void main(){vec2 u=gl_FragCoord.xy/uSize,s=(uSun-u)*.85/float(N);float j=dither(gl_FragCoord.xy),w=1.,t=0.;vec3 c=vec3(0.);u+=s*j;
    for(int i=0;i<N;i++){vec2 q=clamp(u,0.,1.);float open=step(.99995,texture(uDepth,q).r)+smoothstep(380.,600.,far(q));c+=min(texture(uFrom,q).rgb,vec3(4.))*min(open,1.)*w;t+=w;w*=.955;u+=s;}
    o=vec4(c/t,1.);}`,{...shared,uSun:{value:new T.Vector2()},uFrom:{value:null}})
- const print=pass(DEPTH+`uniform sampler2D uFrom,uGlow,uSoft,uSofter,uAo,uRays;uniform float uExposure,uBloom,uShade,uShaft,uFocus,uBlur,uTime,uWarm;uniform vec2 uAoSize;
-   // Narkowicz's fit of the ACES curve, on slightly desaturated light so that bright colours roll off to white.
-   vec3 curve(vec3 x){x=mat3(.86,.06,.04,.10,.90,.08,.04,.04,.88)*x;return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
+ const print=pass(DEPTH+`uniform sampler2D uFrom,uGlow,uSoft,uSofter,uAo,uRays;uniform float uExposure,uBloom,uShade,uShaft,uFocus,uBlur,uTime,uWarm;uniform vec2 uAoSize;${FILM}
    void main(){vec2 u=gl_FragCoord.xy/uSize;float z=far(u);vec3 c=texture(uFrom,u).rgb;
     if(!(dot(c,vec3(1.))<1e5))c=vec3(1.);
     // A touch of local sharpness, which matters most when the picture is drawn smaller than the screen.
@@ -45,9 +46,8 @@ export function film(renderer){
     if(uBlur>0.){float k=uBlur*clamp(abs(1./max(z,.2)-1./uFocus)*uFocus*1.3-.10,0.,1.);c=mix(c,mix(texture(uSoft,u).rgb,texture(uSofter,u).rgb,smoothstep(.35,1.,k)),smoothstep(0.,.35,k));}
     c=mix(c,texture(uGlow,u).rgb,uBloom);
     if(uShaft>0.)c+=texture(uRays,u).rgb*vec3(1.,.80,.55)*uShaft;
-    c=max(c,0.)*uExposure;c=curve(c);
-    float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.10);
-    c+=(vec3(-.006,.0,.016)*(1.-uWarm)+vec3(.012,.002,-.010)*uWarm)*(1.-l)*smoothstep(0.,.15,l);c*=mix(vec3(1.),vec3(1.015,1.,.975),smoothstep(.4,1.,l));
+    c=develop(c*uExposure);
+    float l=dot(c,vec3(.2126,.7152,.0722));c+=vec3(.018,.002,-.026)*uWarm*(1.-l)*smoothstep(0.,.15,l);
     vec2 v=(u-.5)*vec2(min(1.25,uSize.x/uSize.y*.75),1.);c*=1.-.34*smoothstep(.12,.78,dot(v,v)*1.6);
     c=clamp(c,0.,1.);c=mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
     o=vec4(c,1.);}`,
