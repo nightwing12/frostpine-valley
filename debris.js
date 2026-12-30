@@ -30,6 +30,13 @@ export function debris(scene,{snow,noise,height,pond,field,spray,shadows,sound})
   while(things.length>44)things.shift().mesh.removeFromParent()
   const c=balls[0];field.press(c.x-vx/speed*.15,c.z-vz/speed*.15,c.x+vx/speed*.5,c.z+vz/speed*.5,.34,.30,.03,{edge:.12,rim:.16,pile:1.2,cap:.09});sound.smash?.(f);shadows()
  }
+ // Blocks of a snow wall. Those the tube meets burst; those left hanging drop and break where they land.
+ function wall(hit,loose,vx,vz){
+  const speed=hypot(vx,vz)||1,f=min(1,speed/12),big=LITE?2:3,small=LITE?2:5
+  for(const {p,r} of hit){for(let i=0;i<big+small;i++){const large=i<big,k=R(.45,1.0);n.set(R(-1,1),R(-.4,1),R(-1,1)).normalize();a.copy(n).multiplyScalar(r*.7).add(p);lump(a,V(vx*k+n.x*(1+1.4*f),R(.6,2.6)*(.5+f)+n.y,vz*k+n.z*(1+1.4*f)),large?r*R(.38,.62):r*R(.12,.26))}spray.burst(p.x,p.y,p.z,vx*.5,1.4+f,vz*.5,LITE?6:12,.6)}
+  for(const {p,r} of loose){const b=lump(p.clone(),V(vx*.12+R(-.4,.4),R(.1,.7),vz*.12+R(-.4,.4)),r*.92,3);b.whole=true}
+  sound.smash?.(f);shadows()
+ }
  function move(b,dt,sled){
   const steps=max(1,ceil(dt/.012)),h=dt/steps;b.age+=dt
   for(let k=0;k<steps&&!b.rest;k++){
@@ -49,7 +56,7 @@ export function debris(scene,{snow,noise,height,pond,field,spray,shadows,sound})
    }
   }
  }
- return {smash,get active(){return moving},pieces:()=>[...lumps.filter(b=>b.on),...things],
+ return {smash,wall,get active(){return moving},pieces:()=>[...lumps.filter(b=>b.on),...things],
   update(dt,sled=null){
    // A tube coming back through the leftovers scatters them again.
    if(sled&&!sled.air)for(const b of [...lumps,...things])if(b.on&&b.rest&&b.area===area&&hypot(b.p.x-sled.x,b.p.z-sled.z)<.6&&abs(b.p.y-sled.y)<.5){b.rest=false;b.still=b.age=0;moving=true}

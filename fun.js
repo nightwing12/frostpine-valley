@@ -4,7 +4,6 @@ import {pose,TRACKS} from './acts.js'
 const {clamp,damp,lerp,smoothstep}=T.MathUtils,{sin,cos,hypot,atan2,PI,max,min,abs,floor,random,exp}=Math,wrapAngle=a=>atan2(sin(a),cos(a))
 export const FORT={x:15,z:8,a:-PI/8,r:1.75,span:2.05}            // a: the way it faces, span: half the arc of the wall
 const F=[sin(FORT.a),cos(FORT.a)],R=[cos(FORT.a),-sin(FORT.a)],at=(side,ahead)=>[FORT.x+F[0]*ahead+R[0]*side,FORT.z+F[1]*ahead+R[1]*side]
-export function onWall(u,v,pad=0){const dx=u-FORT.x,dz=v-FORT.z,d=hypot(dx,dz);return abs(d-FORT.r)<.24+pad&&abs(wrapAngle(atan2(dx,dz)-FORT.a))<FORT.span+.10}
 
 // ---- skating: long pushes, a scratch spin, a jump and a spiral ----
 const open=pose({hips:[2],spine:[-2],chest:[-4],head:[-4],thighR:[10,0,2],shinR:[-0],upperarm:[-10,0,-46],forearm:[-14]},{}),
@@ -62,7 +61,7 @@ export function fort(scene,{height,field,spray,noise,toast,sound,shadows,sky}){
  const shape=(()=>{const n=LITE?5:9,g=new T.BoxGeometry(1,1,1,n,n-1,n-2),p=g.attributes.position,v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const l=Math.pow(Math.pow(abs(v.x*2),7)+Math.pow(abs(v.y*2),7)+Math.pow(abs(v.z*2),7),1/7);v.multiplyScalar(1/l);const k=1+.05*(noise(v.x*6+3,v.y*6+v.z*5)-.5)+.03*(noise(v.z*14,v.x*13+v.y*11)-.5);p.setXYZ(i,v.x*k,v.y*k,v.z*k)}g.deleteAttribute('uv');g.computeVertexNormals();return g})()
  const snow=new T.MeshStandardMaterial({color:0xe6eef8,roughness:.94,envMapIntensity:1.05}),blocks=[]
  const rows=[[.30,.52],[.27,.50],[.25,.48],[.22,.42]];let y=0
- rows.forEach(([h,w],r)=>{const rr=FORT.r-r*.03,n=Math.round(2*FORT.span*rr/w),step=2*FORT.span/n;for(let i=0;i<n;i++){if(r===3&&i%2===0)continue;const a=FORT.a-FORT.span+(i+.5+(r%2&&r<3?.5:0))*step;if(a>FORT.a+FORT.span)continue;const x=FORT.x+sin(a)*rr,z=FORT.z+cos(a)*rr;blocks.push({r,i,x,z,y:y+h/2-.03,a:a+(noise(i*3,r*7)-.5)*.10,s:[step*rr*(1.0+.02*noise(i,r)),h*1.04,.34-.03*r+.05*noise(r*5,i*2)],on:0})}y+=h-.015})
+ rows.forEach(([h,w],r)=>{const rr=FORT.r-r*.03,n=Math.round(2*FORT.span*rr/w),step=2*FORT.span/n;for(let i=0;i<n;i++){if(r===3&&i%2===0)continue;const a=FORT.a-FORT.span+(i+.5+(r%2&&r<3?.5:0))*step;if(a>FORT.a+FORT.span)continue;const x=FORT.x+sin(a)*rr,z=FORT.z+cos(a)*rr;blocks.push({r,i,x,z,y:y+h/2-.03,a:a+(noise(i*3,r*7)-.5)*.10,s:[step*rr*(1.0+.02*noise(i,r)),h*1.04,.34-.03*r+.05*noise(r*5,i*2)],on:0,gone:false})}y+=h-.015})
  const wall=new T.InstancedMesh(shape,snow,blocks.length);wall.castShadow=wall.receiveShadow=true;wall.frustumCulled=false;group.add(wall)
  const m4=new T.Matrix4(),qq=new T.Quaternion(),UP=new T.Vector3(0,1,0),pp=new T.Vector3(),ss=new T.Vector3()
  const base=min(...blocks.filter(b=>b.r===0).map(b=>height(b.x,b.z)))
@@ -78,11 +77,12 @@ export function fort(scene,{height,field,spray,noise,toast,sound,shadows,sky}){
  const dots=new T.InstancedMesh(new T.SphereGeometry(.018,8,6),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,depthWrite:false}),16);dots.frustumCulled=false;dots.visible=false;scene.add(dots)
  const board2=document.createElement('div');board2.id='score';board2.hidden=true;document.body.append(board2)
  const near=(x,z)=>hypot(x-FORT.x,z-FORT.z)
- function enter(a){area=a;group.visible=a===0;if(game)finish(true);work=null;blocks.forEach(b=>b.on=b.r<stage||!stage&&b.r===0&&b.i>7&&b.i<11?1:0);lay();shadows()}
- function hint(x,z){if(area!==0||work||game)return null;const d=near(x,z);if(stage<STAGES)return d<3.3?(stage?'add the next row to your fort':'build a snow fort'):null;return d<1.6?'play the snowball game':null}
+ function enter(a){area=a;group.visible=a===0;if(game)finish(true);work=null;blocks.forEach(b=>b.on=b.gone?0:b.r<stage||!stage&&b.r===0&&b.i>7&&b.i<11?1:0);lay();shadows()}
+ const broken=()=>stage>=STAGES&&blocks.some(b=>b.gone)
+ function hint(x,z){if(area!==0||work||game)return null;const d=near(x,z);if(stage<STAGES)return d<3.3?(stage?'add the next row to your fort':'build a snow fort'):null;if(broken())return d<3.3?'mend your fort':null;return d<1.6?'play the snowball game':null}
  function use(x,z){
   if(area!==0||work||game)return false;const h=hint(x,z);if(!h)return false
-  if(stage<STAGES){const a=atan2(x-FORT.x,z-FORT.z);work={time:0,from:[x,z],to:[FORT.x-F[0]*.15,FORT.z-F[1]*.15],row:stage,laid:0};void a;return true}
+  if(stage<STAGES||broken()){work={time:0,from:[x,z],to:[FORT.x-F[0]*.15,FORT.z-F[1]*.15],row:blocks.filter(b=>stage<STAGES?b.r===stage||b.gone&&b.r<stage:b.gone),mend:stage>=STAGES};return true}
   game={time:GAME,count:3.2,score:0,hits:0,streak:0,beep:4};toast('Knock down as many targets as you can!',2.6);return true}
  function finish(quiet){const s=game.score;game=null;for(const t of targets)t.want=0;board2.hidden=true;dots.visible=false;if(quiet)return;const record=s>best;if(record){best=s;save()}toast(s?(record?`🏆 ${s} points, a new best!`:`${s} points! Your best is ${best}`):'Time is up! Try again',5.5);if(s)sound.chime()}
  function raise(){const free=targets.filter(t=>!t.want&&t.up<.05&&t.clock<=0);if(free.length){const t=free[floor(random()*free.length)];t.want=1;t.clock=5.2-1.2*min(1,(GAME-game.time)/GAME)}}
@@ -90,9 +90,9 @@ export function fort(scene,{height,field,spray,noise,toast,sound,shadows,sky}){
   if(area!==0)return null;let out=null
   {const w=s.wind,p=clothGeo.attributes.position;for(let i=0;i<p.count;i++){const u=rest[i*3]/.52;p.setZ(i,(.05+.03*w)*u*sin(t*.006*(1+w*.4)-u*6.5)+.02*u*sin(t*.011-u*11+rest[i*3+1]*8));p.setY(i,rest[i*3+1]-.10*u*u*(1-min(1,w)))}p.needsUpdate=true;if(i2++%6===0)clothGeo.computeVertexNormals();flag.rotation.y=.6+.25*sin(t*.0009)}
   if(work){
-   work.time+=dt;const row=blocks.filter(b=>b.r===work.row),k=(work.time-.55)/2.3,q=clamp(work.time/.5,0,1);out={lock:true,vx:0,vz:0,slow:1,to:[lerp(work.from[0],work.to[0],q*q*(3-2*q)),lerp(work.from[1],work.to[1],q*q*(3-2*q))],face:FORT.a+PI+FORT.span*.75*(2*clamp(k,0,1)-1),act:{pose:TRACKS.pat((work.time*1.0)%1.1),w:smoothstep(work.time,.1,.5)*(1-smoothstep(work.time,3.0,3.4))}}
-   row.forEach((b,i)=>{const due=i/row.length;if(k>due){if(!b.on){b.on=.01;spray.burst(b.x,height(b.x,b.z)+b.y,b.z,0,.6,0,5,.4);if(i%2===0)sound.step('snow',.8)}b.on=min(1,b.on+dt*5)}});lay();if(floor(work.time*4)!==floor((work.time-dt)*4))shadows()
-   if(work.time>3.4){for(const b of row)b.on=1;stage++;work=null;save();lay();shadows();toast(stage>=STAGES?'🏰 Your fort is finished! Stand inside to play the snowball game':['','A good start! Now the second row','Getting tall! One more row','Now the battlements on top'][stage],4);if(stage>=STAGES)sound.chime()}}
+   work.time+=dt;const row=work.row,k=(work.time-.55)/2.3,q=clamp(work.time/.5,0,1);out={lock:true,vx:0,vz:0,slow:1,to:[lerp(work.from[0],work.to[0],q*q*(3-2*q)),lerp(work.from[1],work.to[1],q*q*(3-2*q))],face:FORT.a+PI+FORT.span*.75*(2*clamp(k,0,1)-1),act:{pose:TRACKS.pat((work.time*1.0)%1.1),w:smoothstep(work.time,.1,.5)*(1-smoothstep(work.time,3.0,3.4))}}
+   row.forEach((b,i)=>{const due=i/row.length;if(k>due){if(!b.on){b.on=.01;b.gone=false;spray.burst(b.x,height(b.x,b.z)+b.y,b.z,0,.6,0,5,.4);if(i%2===0)sound.step('snow',.8)}b.on=min(1,b.on+dt*5)}});lay();if(floor(work.time*4)!==floor((work.time-dt)*4))shadows()
+   if(work.time>3.4){for(const b of row)b.on=1;const mended=work.mend;if(!mended)stage++;work=null;save();lay();shadows();toast(mended?'🏰 Good as new!':stage>=STAGES?'🏰 Your fort is finished! Stand inside to play the snowball game':['','A good start! Now the second row','Getting tall! One more row','Now the battlements on top'][stage],4);if(stage>=STAGES)sound.chime()}}
   if(game){
    if(game.count>0){const n=Math.ceil(game.count);game.count-=dt;if(n!==Math.ceil(game.count)&&n<4)sound.tick?.(n===1);if(game.count<=0){raise();raise()}}
    else{game.time-=dt;if((game.next=(game.next??1.2)-dt)<0){game.next=1.5;if(targets.filter(t=>t.want).length<3)raise()}if(game.time<=0||near(s.x,s.z)>7)finish(near(s.x,s.z)>7)}
@@ -115,8 +115,19 @@ export function fort(scene,{height,field,spray,noise,toast,sound,shadows,sky}){
  function struck(p){
   if(area!==0)return null
   for(const t of targets){if(t.up<.6)continue;const dx=p.x-t.x,dz=p.z-t.z,d=dx*F[0]+dz*F[1],s=dx*R[0]+dz*R[1],h=p.y-(t.o.position.y+.86);if(abs(d)<.14&&hypot(s,h)<.40){const r=hypot(s,h);if(game&&t.want){const bull=r<.10,pts=t.points+(bull?10:0);game.streak++;game.score+=pts;game.hits++;pop(`+${pts}${bull?' bullseye!':''}`);sound.knock?.()}t.want=0;t.clock=1.1;return {n:new T.Vector3(-F[0],.2,-F[1]).normalize(),clean:true}}}
-  if(stage>0&&p.y<base+rows.slice(0,stage).reduce((a,r)=>a+r[0]-.015,0)-(stage>3?.12:0)&&onWall(p.x,p.z,-.05)){const a=atan2(p.x-FORT.x,p.z-FORT.z),o=hypot(p.x-FORT.x,p.z-FORT.z)>FORT.r?1:-1;return {n:new T.Vector3(sin(a)*o,0,cos(a)*o)}}
+  if(within(p.x,p.z,-.04,b=>p.y>top(b)-b.s[1]*.6&&p.y<top(b)+b.s[1]*.45)){const a=atan2(p.x-FORT.x,p.z-FORT.z),o=hypot(p.x-FORT.x,p.z-FORT.z)>FORT.r?1:-1;return {n:new T.Vector3(sin(a)*o,0,cos(a)*o)}}
   return null}
+ // Is this spot inside a standing block (that passes the test)?
+ const top=b=>lerp(height(b.x,b.z),base,.6)+b.y
+ function within(u,v,pad,test){const d=hypot(u-FORT.x,v-FORT.z);if(abs(d-FORT.r)>.45+pad)return null
+  for(const b of blocks){if(b.on<.5||!test(b))continue;const dx=u-b.x,dz=v-b.z,c=cos(b.a),s=sin(b.a);if(abs(dx*c-dz*s)<b.s[0]*.5+pad&&abs(dx*s+dz*c)<b.s[2]*.5+pad)return b}return null}
+ // The tube goes straight through: what it touches bursts, and what stood on that comes down.
+ function crash(s,wreck){
+  if(area!==0||!stage||work||hypot(s.x-FORT.x,s.z-FORT.z)>FORT.r+1.2)return 0
+  const hit=blocks.filter(b=>b.on>.5&&hypot(b.x-s.x,b.z-s.z)<.80&&top(b)-b.s[1]*.5<s.y+.75&&top(b)+b.s[1]*.5>s.y-.1);if(!hit.length)return 0
+  for(const b of hit){b.on=0;b.gone=true}
+  const fall=[];for(let r=1;r<4;r++)for(const b of blocks)if(b.r===r&&b.on>.5){const under=blocks.filter(q=>q.r===r-1&&q.on>.5&&hypot(q.x-b.x,q.z-b.z)<b.s[0]*.80);if(!under.length||under.length<2&&random()<.45){b.on=0;b.gone=true;fall.push(b)}}
+  const piece=b=>({p:new T.Vector3(b.x,top(b),b.z),r:.19});wreck.wall(hit.map(piece),fall.map(piece),s.vx,s.vz);lay();if(game)finish(true);return min(1,hit.length/7)}
  function pop(text){const e=document.createElement('div');e.className='pop';e.textContent=text;document.body.append(e);setTimeout(()=>e.remove(),900)}
- return {enter,hint,use,update,aim,struck,blocked:(u,v,pad=0)=>area===0&&stage>0&&onWall(u,v,pad),get stage(){return stage},set stage(n){stage=n;enter(area)},get game(){return game},get best(){return best},get busy(){return !!work},targets,group}
+ return {enter,hint,use,update,aim,struck,crash,blocked:(u,v,pad=0)=>area===0&&stage>0&&within(u,v,pad,b=>b.r===0),get stage(){return stage},set stage(n){stage=n;enter(area)},get game(){return game},get best(){return best},get busy(){return !!work},targets,group}
 }

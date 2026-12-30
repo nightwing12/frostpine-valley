@@ -6,8 +6,9 @@ const {clamp,damp,smoothstep}=T.MathUtils,{sin,cos,hypot,atan2,min,max,abs,PI}=M
 export function puppy(scene,{ground,depth,open,field,spray,sun,seen,trees,mark,say,bed}){
  const rand=Math.random,me={task:'heel',clock:0,side:1,calm:0,spot:null,ball:null,shake:0,area:-1,fetched:0,home:true},hold={position:new T.Vector3(),quaternion:new T.Quaternion()},v=new T.Vector3(),q=new T.Quaternion()
  let child={x:0,z:0,v:0,angle:0},sunk=0,rideWas=false,barkIn=0,barks=0,woof=9,snow=0
+ let posing=false;const look=(...a)=>posing||seen(...a);look.range=(...a)=>posing?3:seen.range(...a)
  const floor=(x,z)=>ground(x,z)-sunk
- const it=beast(scene,'dog',{ground:floor,open,mark,spray,sun,field,trees,seen,size:SIZE,seed:13,mind}),b=it.data
+ const it=beast(scene,'dog',{ground:floor,open,mark,spray,sun,field,trees,seen:look,size:SIZE,seed:13,mind}),b=it.data
  const prize=new T.Mesh(new T.IcosahedronGeometry(.036,3),new T.MeshStandardMaterial({color:0xe9f0fa,roughness:.93}));prize.visible=false;const gift=prize.clone();gift.userData.explorer=true;gift.visible=false;scene.add(gift)
  it.ready.then(()=>{const [y,z]=it.muzzle;it.rig.head.add(prize);prize.position.set(0,y-.022,z-.012);it.wrap.traverse(o=>o.name==='collar'&&(o.material.roughness=.5))})
  const bark=(n=1)=>{barks=n;barkIn=0},task=(name,extra={})=>Object.assign(me,{task:name,clock:0,spot:null,stuck:0},extra)
@@ -74,6 +75,8 @@ export function puppy(scene,{ground,depth,open,field,spray,sun,seen,trees,mark,s
  }
  // The collar shares its mesh with the brass tag, so only what was red changes.
  let dyed=null;function collar(color){it.wrap.traverse(o=>{if(o.name!=='collar')return;const a=o.geometry.attributes.color;dyed??=[...Array(a.count).keys()].filter(i=>a.getX(i)>.2&&a.getY(i)<.12);const c=new T.Color(color);for(const i of dyed)a.setXYZ(i,c.r,c.g,c.b);a.needsUpdate=true})}
- return {data:b,me,collar,beast:it,shift(d){it.shift(d);if(me.spot)me.spot=[me.spot[0]+d.x,me.spot[1]+d.z];gift.position.add(d)},wrap:it.wrap,ready:it.ready,update,call(){if(b.hold||!b.present)return;if(me.home){me.home=false;task('come');bark(1);return}if(hypot(b.x-child.x,b.z-child.z)>1.3||me.task!=='heel')task('come');else{task('ask');bark(1)}},stay(){me.home=true;prize.visible=gift.visible=false;it.place(...bed);task('heel')},enter(x,z,yaw,inside){b.hold=null;rideWas=false;prize.visible=gift.visible=false;child={...child,x,z};if(me.home){if(inside){it.place(...bed);task('heel')}else it.leave();return}const [u,w]=free(x+cos(yaw)*.9+sin(yaw)*.2,z-sin(yaw)*.9+cos(yaw)*.2);it.place(u,w,yaw+PI);task('heel')},
+ return {data:b,me,collar,beast:it,// Sitting by the fire for the view through the open door; returns what puts him away again.
+ portrait(){if(!me.home||b.present)return null;posing=true;it.place(...bed);for(let i=0;i<24;i++)it.update(.05,i*50,{x:bed[0],z:bed[1]+2.6,v:0,yaw:0,angle:0});posing=false;it.wrap.visible=true;return ()=>it.leave()},
+ shift(d){it.shift(d);if(me.spot)me.spot=[me.spot[0]+d.x,me.spot[1]+d.z];gift.position.add(d)},wrap:it.wrap,ready:it.ready,update,call(){if(b.hold||!b.present)return;if(me.home){me.home=false;task('come');bark(1);return}if(hypot(b.x-child.x,b.z-child.z)>1.3||me.task!=='heel')task('come');else{task('ask');bark(1)}},stay(){me.home=true;prize.visible=gift.visible=false;it.place(...bed);task('heel')},enter(x,z,yaw,inside){b.hold=null;rideWas=false;prize.visible=gift.visible=false;child={...child,x,z};if(me.home){if(inside){it.place(...bed);task('heel')}else it.leave();return}const [u,w]=free(x+cos(yaw)*.9+sin(yaw)*.2,z-sin(yaw)*.9+cos(yaw)*.2);it.place(u,w,yaw+PI);task('heel')},
   subject(){return b.present&&it.wrap.visible&&!b.hold?{name:'Scout',key:'dog',x:b.x,z:b.z,y:it.wrap.position.y+.52*SIZE,size:.55}:null}}
 }

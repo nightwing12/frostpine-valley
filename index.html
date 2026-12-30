@@ -56,7 +56,7 @@ html,body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callou
 // Phones and tablets get touch controls and the lighter bundle. ?mobile or ?desktop overrides the guess.
 {const u=navigator.userAgent,q=location.search,ipad=navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,phone=navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile/i.test(u)||ipad,only=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches
 const touch=/[?&]mobile/.test(q)||!/[?&]desktop/.test(q)&&(phone||only);document.documentElement.classList.toggle('touch',touch)
-const s=document.createElement('script');s.src=(touch?'game.lite.js':'game.js')+(location.protocol==='file:'?'':'?v=fa8486aa0f');s.onerror=()=>document.querySelector('#loading').textContent='The game could not load. Please refresh.';addEventListener('DOMContentLoaded',()=>document.body.append(s))
+const s=document.createElement('script');s.src=(touch?'game.lite.js':'game.js')+(location.protocol==='file:'?'':'?v=f2e9e31957');s.onerror=()=>document.querySelector('#loading').textContent='The game could not load. Please refresh.';addEventListener('DOMContentLoaded',()=>document.body.append(s))
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{})}
 </script>
 <div id="loading">Waking up the valley…</div>

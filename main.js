@@ -253,15 +253,15 @@ function glimpse(to,view){
  const from=runs.current,at=sun.position.clone(),aim=sun.target.position.clone(),fog=scene.fog.density,prop=pose.rigged()?.pack?.prop
  // Nobody and nothing from this side belongs in the picture: not the child, the animals or the falling snow.
  const extra=[...new Set([contact,tube,fall,pose.root(),prop,...scene.children.filter(o=>o.userData.explorer||o.isPoints)])].filter(Boolean).map(o=>[o,o.visible])
- runs.peek(to);daylight(to===4);if(to!==4){sun.position.copy(SUN);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld()}scene.fog.density=runs.areas[to].fog;for(const [o] of extra)o.visible=false;const skyAt=sky.position.clone();sky.position.copy(eyes.position)
+ runs.peek(to);daylight(to===4);if(to!==4){sun.position.copy(SUN);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld()}scene.fog.density=runs.areas[to].fog;for(const [o] of extra)o.visible=false;const sitter=to===4&&dog.portrait();const skyAt=sky.position.clone();sky.position.copy(eyes.position)
  const pool=reflection.visible;reflection.visible=to===0&&(!LITE||pond(-10,-12.4)<2.4);sightline.value.set(0,0,-.01)
- r.shadowMap.needsUpdate=true;view.frame(r);r.render(scene,eyes);r.copyFramebufferToTexture(view.picture)
+ r.shadowMap.needsUpdate=true;view.frame(r);r.render(scene,eyes);r.copyFramebufferToTexture(view.picture);sitter&&sitter()
  reflection.visible=pool;sky.position.copy(skyAt);runs.peek(from);daylight(from===4);sun.position.copy(at);sun.target.position.copy(aim);sun.target.updateMatrixWorld();scene.fog.density=fog;for(const [o,v] of extra)o.visible=v;r.shadowMap.needsUpdate=true
 }
 const SUN=sun.position.clone(),door=doorway({scene,render:glimpse,ready:to=>ready.has(to),leaves:a=>a?runs.scenery().room?.leaf:frontDoor})
 function threshold(){
  const from=runs.current,to=OTHER[from],y0=sample.cover(x,z);let [dx,dz]=door.move(from);runs.enter(to);const o=DOOR[to],deep=(z+dz-o.z)*o.out;x+=dx;if(deep<-.14)dz+=(-.14-deep)*o.out;z+=dz;const dy=sample.cover(x,z)-y0,d=moved3.set(dx,dy,dz);eye+=dy;hipHeight+=dy;cam.position.add(d);cam.updateMatrixWorld();fall.userData.previous?.add(d);field.follow(x,z)
- pose.shift(d);play.reset(to);trees=runs.trees()||valleyTrees;wild.enter(to);settleBirds();if(to===0)choice=0;lighting();door.passed(to);show()
+ pose.shift(d);play.reset(to);trees=runs.trees()||valleyTrees;wild.enter(to);settleBirds();dog.enter(x,z,yaw,indoors());hunt.enter(to);yard.enter(to);skate.stop();show3();if(to===0)choice=0;lighting();door.passed(to);show()
 }
 const toCabin=()=>{if(!ride&&!indoors())travel(TRAILS[0][0])}
 const toForest=()=>{if(!ride&&runs.current!==3)travel(TRAILS[0][1])}
@@ -374,7 +374,7 @@ function whistle(){
  const first=dog.me.home;sound.whistle();dog.call();show3();if(first)toast('🐕 Scout is coming with you!')
 }
 // Close enough to the dog on his rug to call him with the button that does everything.
-const petting=()=>indoors()&&dog.me.home&&hypot(dog.data.x-x,dog.data.z-z)<1.7&&!den().state.seat&&!den().state.doing
+const petting=()=>indoors()&&dog.me.home&&hypot(dog.data.x-x,dog.data.z-z)<1.3&&!den().state.holding&&!den().state.seat&&!den().state.doing
 function mute(){sound.toggle();show3()}
 function later(){when.nextTime();show3();toast(when.label[0]+' '+({day:'Good morning!',sunset:'The sun is going down',night:'Night falls. Look up!'})[when.time])}
 function change(){when.nextWeather();show3();toast(when.label[2]+' '+when.label[3])}
@@ -506,7 +506,7 @@ if(!sled.air)field.press(px,pz,x,z,.30,.30,.045,{edge:.13,rim:.09,pile:.45,cap:.
 if(event==='land'){sound.land(sled.hit);spray.burst(x,sled.y+.05,z,vx*.35,1.2+1.6*sled.hit,vz*.35,26+Math.round(44*sled.hit),1.6);jolt=.10*sled.hit+.02}
 else if(event==='wall'&&pace>4)spray.burst(x,sled.y+.1,z,vx*.4,1.5,vz*.4,3,1.1)
 else if(!sled.air&&abs(a)>.3&&pace>5)spray.burst(x+cos(yaw)*a*.5,sled.y+.03,z-sin(yaw)*a*.5,vx*.35+cos(yaw)*a*1.2,.9,vz*.35-sin(yaw)*a*1.2,2,.5)
-{const hit=play.crash(sled);if(hit){const k=1-.34*hit;sled.vx*=k;sled.vz*=k;vx=sled.vx;vz=sled.vz;jolt=.05+.09*hit;shake=Math.max(shake,hit);if(hit>.6)toast('💥 Smash! Right through the snowman')}}
+{const fortHit=yard.crash(sled,play.wreck),hit=Math.max(play.crash(sled),fortHit);if(hit){const k=1-.34*hit;sled.vx*=k;sled.vz*=k;vx=sled.vx;vz=sled.vz;jolt=.05+.09*hit;shake=Math.max(shake,hit);if(hit>.6)toast(fortHit?'💥 Smash! Right through the fort':'💥 Smash! Right through the snowman')}}
 if(sled.done){ride=false;body.leave({x,z,vx,vz});parked=[x,z,Math.atan2(-vx,-vz)];const s=2/Math.max(1,pace);vx*=s;vz*=s;pitch=-.16;const opened=runs.finish(),n=runs.rides()[runs.current];toast(runs.demo?'What a ride!':opened?`🎉 ${opened.name} is open! ${touch?'Find it in the menu':'Press '+(RUNS.indexOf(opened)+1)+' to go there'}`:n<NEEDED&&runs.current<2?`Ride ${n} of ${NEEDED} on ${runs.run.name}`:`What a ride! ${n} so far`);show()}
 }else{
 yaw+=(down('ArrowLeft')-down('ArrowRight'))*dt*2
@@ -526,7 +526,7 @@ let speed=(stuck?0:drift?1.15-.35*T.MathUtils.smoothstep(1-deep(x,z),0,.7):ice?3
 speed*=doing.slow
 vx+=((a*cos(yaw)-f*sin(yaw))*speed-vx)*k;vz+=((-f*cos(yaw)-a*sin(yaw))*speed-vz)*k
 if(doing.lock){const k=1-exp(-dt*14);vx+=(doing.vx-vx)*k;vz+=(doing.vz-vz)*k}
-let valid=(u,v)=>doing.lock||door.passable(runs.current,u,v)||indoors()&&!den().solid(u,v)||!indoors()&&!wild.blocks(u,v,x,z)&&!play.blocked(u,v)&&!yard.blocked(u,v,.13)&&!onTube(u,v)&&!walled(runs.current,x,z,u,v)&&!(abs(u+10)<4.3&&abs(v+15)<2.9)&&!trees.some(([X,Z])=>abs(X-u)<.42&&abs(Z-v)<.42)
+let valid=(u,v)=>doing.lock||door.passable(runs.current,u,v)||indoors()&&!den().solid(u,v)||!indoors()&&!wild.blocks(u,v,x,z)&&!play.blocked(u,v)&&(!yard.blocked(u,v,.13)||yard.blocked(x,z,.13))&&!onTube(u,v)&&!walled(runs.current,x,z,u,v)&&!(abs(u+10)<4.3&&abs(v+15)<2.9)&&!trees.some(([X,Z])=>abs(X-u)<.42&&abs(Z-v)<.42)
 const [bx0,bx1,bz0,bz1]=runs.bounds()
 const lane=within(runs.current,x,z)
 if(!doing.lock)x+=door.nudge(runs.current,x,z,vz,dt)
